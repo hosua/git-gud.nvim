@@ -1,0 +1,114 @@
+*git-gud.txt*  Diff menu and web links for git, shown in lazydiff
+
+git-gud.vim moves the repo-wide git features out of the config: the diff menu,
+comparisons against the trunk, and host-aware web links. Every diff opens in
+the lazydiff.vim modal. Popups come from popup.nvim. See README.md for more.
+
+==============================================================================
+CONTENTS                                                    *git-gud-contents*
+
+  1. Requirements ........................ |git-gud-requirements|
+  2. Commands ............................ |git-gud-commands|
+  3. Keymaps ............................. |git-gud-keymaps|
+  4. Diff menu ........................... |git-gud-menu|
+  5. Web links ........................... |git-gud-web|
+  6. Configuration ....................... |git-gud-config|
+  7. Lua API ............................. |git-gud-api|
+
+==============================================================================
+1. Requirements                                          *git-gud-requirements*
+
+Neovim 0.11, git 2.38 (merge-tree --write-tree), hosua/lazydiff.vim,
+hosua/popup.nvim and nvim-lua/plenary.nvim. |git-gud.setup()| raises an error
+that names a missing dependency. Run `:checkhealth git-gud` to check them.
+
+==============================================================================
+2. Commands                                                  *git-gud-commands*
+
+                                                                     *:GitGud*
+:GitGud                 Toggle lazydiff on uncommitted work (staged and
+                        unstaged) against HEAD.
+:GitGud {sub}           {sub} is one of: diff, smart, menu, pick, raw,
+                        yank-link, open-repo, web.
+
+                                                                 *:GitGudPick*
+:GitGudPick             Fetch origin, then the diff menu.
+:GitGudPick!            Fetch origin, then the trunk diff, with no menu.
+
+                                                                  *:GitGudRaw*
+:GitGudRaw              The branch against origin main or master as plain
+                        unified text in a scratch buffer. `q` closes the tab.
+
+                                                              *:GitGudYankLink*
+:GitGudYankLink         Yank the web URL of the commit under the cursor.
+
+                                                              *:GitGudOpenRepo*
+:GitGudOpenRepo         Open the repo's web page.
+
+                                                                  *:GitGudWeb*
+:GitGudWeb              Open the last diff shown on the host's web page.
+
+==============================================================================
+3. Keymaps                                                    *git-gud-keymaps*
+
+Installed by |git-gud.setup()| unless `keymaps = false`. Each can be moved, or
+set to false to turn that one off.
+
+  <leader>gd    toggle uncommitted vs HEAD in lazydiff       keymaps.diff
+  <leader>gD    fetch, then the diff menu                    keymaps.pick
+  <leader>gp    plain-text diff against origin main/master   keymaps.raw
+  <leader>gL    yank the web URL of the commit under cursor  keymaps.yank_link
+  <leader>go    open the repo's web page                     keymaps.open_repo
+  gx            gitsigns-blame buffers: open blamed commit   keymaps.blame_open
+  (none)        open the last diff on the web                keymaps.web
+
+==============================================================================
+4. Diff menu                                                      *git-gud-menu*
+
+  Enter on a row   show that diff
+  Space, Tab       mark a commit. Two marks: Enter asks, then shows the range
+                   oldest..newest. One mark: Enter asks what to compare it with.
+  t                type a..b, a...b or a ref
+  q, Esc           close
+
+In the "Diff this range?" question: y shows the diff, n or Esc goes back, q
+opens the compare page in the browser.
+
+When the branch is behind the trunk and merging would conflict, a popup lists
+the conflicting files first.
+
+==============================================================================
+5. Web links                                                       *git-gud-web*
+
+The page comes from the `origin` remote. The host software is guessed from the
+host name, or pinned with: >
+
+    git config git-gud.provider github|gitlab|bitbucket|gitea|sourcehut
+<
+`nvim.provider` is read when `git-gud.provider` is unset.
+
+==============================================================================
+6. Configuration                                                *git-gud-config*
+
+                                                               *git-gud.setup()*
+require("git-gud").setup({opts})
+
+  keymaps           table|false  see |git-gud-keymaps|
+  log_count         number       commits listed in the menu (40)
+  fetch_timeout_ms  number       give up on `git fetch origin` (10000)
+  base_refs         string[]     trunk guesses when origin/HEAD is unset
+                                 ({ "origin/main", "origin/master" })
+
+==============================================================================
+7. Lua API                                                        *git-gud-api*
+
+  diff()           toggle uncommitted vs HEAD
+  smart({opts})    worktree when dirty, else the menu; { force_menu = true }
+  pick({opts})     fetch, then the menu; { menu = false } shows the trunk diff
+  raw()            plain-text trunk diff
+  yank_link()      yank the commit URL
+  open_repo()      open the repo page
+  open_commit()    open the blamed commit's page
+  web()            open the last diff on the web
+
+ vim:tw=78:ft=help:norl:

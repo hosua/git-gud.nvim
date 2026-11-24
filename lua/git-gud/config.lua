@@ -3,9 +3,33 @@
 --- keep the two identical.
 local M = {}
 
+--- @class GitGudKeymaps
+--- @field diff string|false toggle the lazydiff modal on uncommitted work vs HEAD
+--- @field pick string|false fetch, then the diff menu
+--- @field raw string|false plain-text diff of the branch against origin main/master
+--- @field yank_link string|false yank the web URL of the commit under the cursor
+--- @field open_repo string|false open the repo's web page
+--- @field blame_open string|false in gitsigns-blame buffers, open the blamed commit's web page
+--- @field web string|false open the last diff shown on the web (no default key)
+
 --- @class GitGudConfig
+--- @field keymaps GitGudKeymaps|false
+--- @field log_count integer commits listed in the diff menu
+--- @field fetch_timeout_ms integer give up on `git fetch origin` after this long
+--- @field base_refs string[] trunk guesses for when origin/HEAD is not set
 M.defaults = {
-  notify = true,
+  keymaps = {
+    diff = "<leader>gd",
+    pick = "<leader>gD",
+    raw = "<leader>gp",
+    yank_link = "<leader>gL",
+    open_repo = "<leader>go",
+    blame_open = "gx",
+    web = false,
+  },
+  log_count = 40,
+  fetch_timeout_ms = 10000,
+  base_refs = { "origin/main", "origin/master" },
 }
 
 local resolved
@@ -24,12 +48,28 @@ local function unknown_keys(user, defaults, prefix, out)
   return out
 end
 
+--- Fail with the option's full dotted name when a value has the wrong type.
+local function validate(cfg)
+  vim.validate("git-gud: log_count", cfg.log_count, "number")
+  vim.validate("git-gud: fetch_timeout_ms", cfg.fetch_timeout_ms, "number")
+  vim.validate("git-gud: base_refs", cfg.base_refs, "table")
+  if cfg.keymaps ~= false then
+    vim.validate("git-gud: keymaps", cfg.keymaps, "table")
+    for name, lhs in pairs(cfg.keymaps) do
+      if lhs ~= false and type(lhs) ~= "string" then
+        error(("git-gud: keymaps.%s must be a key string or false, got %s"):format(name, type(lhs)), 0)
+      end
+    end
+  end
+end
+
 --- @param opts table|nil
 --- @return GitGudConfig cfg, string[] unknown
 function M.resolve(opts)
   opts = opts or {}
   local unknown = unknown_keys(opts, M.defaults, "", {})
   resolved = vim.tbl_deep_extend("force", vim.deepcopy(M.defaults), opts)
+  validate(resolved)
   if #unknown > 0 then
     vim.notify("git-gud.vim: unknown config key(s): " .. table.concat(unknown, ", "), vim.log.levels.WARN)
   end
