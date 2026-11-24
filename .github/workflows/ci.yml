@@ -18,6 +18,14 @@ jobs:
         with:
           neovim: true
           version: stable
+      # popup.nvim is private. DEPS_TOKEN is a token that can read it, and
+      # tests/testdeps.lua finds the checkout under .tests/. The specs stub
+      # lazydiff, so it is not fetched.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          repository: hosua/popup.nvim
+          token: ${{ secrets.DEPS_TOKEN }}
+          path: .tests/popup.nvim
       - uses: JohnnyMorganz/stylua-action@479972f01e665acfcba96ada452c36608bdbbb5e # v4
         with:
           token: ${{ secrets.GITHUB_TOKEN }}

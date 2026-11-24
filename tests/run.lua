@@ -11,6 +11,8 @@ local root = vim.fn.fnamemodify(this, ":p:h:h")
 vim.opt.runtimepath:prepend(root)
 package.path = root .. "/tests/?.lua;" .. package.path
 
+require("testdeps").setup(root)
+
 local src = debug.getinfo(require("git-gud").setup, "S").source:gsub("^@", "")
 if vim.fn.fnamemodify(src, ":p"):sub(1, #root) ~= root then
   io.stderr:write(("FATAL: testing %s, not this checkout (%s)\n"):format(src, root))
