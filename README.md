@@ -8,6 +8,18 @@ Git helpers for Neovim that are not tied to one buffer: a diff menu that knows y
 
 It replaces the `git*.lua` modules that used to live in the config and the diffview setup around them.
 
+<div align="center" markdown="1">
+
+![The lazydiff modal opened by leader gd, titled "lazydiff: diff HEAD", showing a.txt with an added line](docs/media/gd-modal.png)
+
+*`<leader>gd` shows uncommitted work against HEAD in the lazydiff modal*
+
+</div>
+
+`<leader>gd` toggles the modal closed only when focus is outside it. With focus inside the lazydiff terminal the keys go to lazydiff, so press `<C-\><C-n>` first, then `<leader>gd`.
+
+Files that were never added do not show in `<leader>gd`. The diff covers tracked changes only, so run `git add -N <file>` (intent to add) and the file appears.
+
 ## Requirements
 
 - Neovim 0.11 or newer, and git 2.38 or newer (the merge conflict check uses `git merge-tree --write-tree`).
@@ -82,6 +94,14 @@ opts = {
 
 `<leader>gD` (or `:GitGud menu`) opens a list with smart rows first and recent commits below.
 
+<div align="center" markdown="1">
+
+![The diff menu with smart choices marked by an arrow, recent commits with hash, subject and age, and a key legend](docs/media/diff-menu.png)
+
+*The diff menu on a feature branch with uncommitted work*
+
+</div>
+
 - Enter on a smart row (marked with `▸`) shows that diff. The pick menu puts the trunk rows first: your branch plus uncommitted work against trunk, the branch's commits against trunk, and another branch.
 - Space (or Tab) on a commit marks it. Mark two and Enter asks first, then shows the range oldest..newest whatever order you marked them in. In that question `y` shows the diff, `n` or Esc goes back, and `q` opens the compare page in the browser.
 - Mark one commit and Enter asks what to compare it with: the working tree, HEAD, origin/<branch>, the trunk, or another branch.
@@ -90,6 +110,22 @@ opts = {
 - `q` or Esc closes the menu.
 
 A mark redraws the menu, so the cursor moves to the next row. Press `k` and Space to take a mark back.
+
+<div align="center" markdown="1">
+
+![The "Diff this range?" popup after marking two commits, with the git diff command and the No, Yes and compare page choices](docs/media/diff-menu-marks.png)
+
+*Two marked commits and Enter ask before the range opens*
+
+</div>
+
+<div align="center" markdown="1">
+
+![The lazydiff modal showing the oldest..newest range, with a.txt in the file list and one added line](docs/media/diff-menu-range-lazydiff.png)
+
+*Answering `y` shows the range in lazydiff*
+
+</div>
 
 When the branch is behind trunk and merging would conflict, a popup lists the conflicting files before the diff opens. Enter goes on, `q` stops. It shows once per HEAD and trunk pair, and after that a red note says the same. Behind without conflicts is a yellow note.
 
@@ -112,6 +148,22 @@ Pin the host software with `git config git-gud.provider github|gitlab|bitbucket|
 A commit that is on no remote branch yet still gets its URL, with a warning that the page returns an error until you push it.
 
 `:GitGudWeb` opens the compare page for the last diff you showed. A diff that compares a commit with your working tree opens `commit...HEAD` and says that uncommitted work is left out. A diff of only uncommitted changes has no page, and the command says so.
+
+<div align="center" markdown="1">
+
+![The toast after :GitGudWeb with the opened compare URL and a warning that the commits are not on the remote yet](docs/media/web-link.png)
+
+*`:GitGudWeb` opens the compare page for the last diff*
+
+</div>
+
+<div align="center" markdown="1">
+
+![The toast after leader gL showing the yanked commit URL](docs/media/yank-link.png)
+
+*`<leader>gL` yanks the commit URL*
+
+</div>
 
 ## Configuration
 
@@ -165,10 +217,19 @@ git-gud.vim defines none. Popups use popup.nvim's `PopupError`, `PopupWarn`, `Po
 
 Run `:checkhealth git-gud`. It checks git, lazydiff.vim, popup.nvim and plenary, whether `lazydiff` is on PATH, the origin web page and provider for the repo you are in, and the trunk it found.
 
+<div align="center" markdown="1">
+
+![The :checkhealth git-gud report with every check green](docs/media/checkhealth.png)
+
+*`:checkhealth git-gud` with everything found*
+
+</div>
+
 - `setup()` fails with "needs plugins that are not installed": add the named repo to the lazy.nvim `dependencies`.
 - "Could not find an upstream default branch": the repo has no `origin`, or none of `origin/HEAD`, `origin/main`, `origin/master` exists. Add a remote or set `base_refs`.
 - A web page shows an error: the commit or branch is not pushed. The toast says so when git knows.
-- Untracked files are not in a plain `git diff`, so they appear only if lazydiff lists them.
+- A new file is missing from `<leader>gd`: run `git add -N <file>`. Untracked files are not in a plain `git diff`, and lazydiff lists only tracked changes.
+- `<leader>gd` does nothing inside the modal: focus is in the lazydiff terminal, so press `<C-\><C-n>` first.
 
 ## Development
 

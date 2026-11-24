@@ -1,0 +1,6 @@
+| feature | tape | media |
+|---|---|---|
+| diff menu, two marks, range confirm, lazydiff modal | `docs/tapes/diff-menu.tape` | `docs/media/diff-menu.png`, `diff-menu-marks.png`, `diff-menu-range.png`, `diff-menu-range-lazydiff.png`, `diff-menu.gif` |
+| `<leader>gd` lazydiff modal on uncommitted work | `docs/tapes/gd-modal.tape` | `docs/media/gd-modal.png`, `gd-modal.gif` |
+| `:GitGudWeb` compare link toast, `<leader>gL` yank toast | `docs/tapes/web-link.tape` | `docs/media/web-link.png`, `yank-link.png`, `web-link.gif` |
+| `:checkhealth git-gud` | `docs/tapes/checkhealth.tape` | `docs/media/checkhealth.png`, `checkhealth.gif` |

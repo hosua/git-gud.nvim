@@ -62,6 +62,12 @@ set to false to turn that one off.
   gx            gitsigns-blame buffers: open blamed commit   keymaps.blame_open
   (none)        open the last diff on the web                keymaps.web
 
+`<leader>gd` closes the modal only from outside it. With focus inside the
+lazydiff terminal the keys go to lazydiff, so press `<C-\><C-n>` first.
+
+Files that were never added do not show in `<leader>gd`: lazydiff lists only
+tracked changes. Run `git add -N {file}` and the file appears.
+
 ==============================================================================
 4. Diff menu                                                      *git-gud-menu*
 

@@ -236,7 +236,8 @@ function M.open_compare(cwd, from, to, opts)
   local warning
   if #unpushed > 0 then
     warning = table.concat(unpushed, " and ")
-      .. " is not on the remote yet; the page will show an error until you push it."
+      .. (#unpushed > 1 and " are" or " is")
+      .. " not on the remote yet; the page will show an error until you push it."
   end
   local page, err = M.compare_url(cwd, a, b, opts.path)
   if not page then
