@@ -32,6 +32,24 @@ for key in ("add", "remove", "hunk") if "--dialog" not in sys.argv else ():
 fgs = [found[k][0] for k in found]
 if len(set(fgs)) < len(fgs) and "--dialog" not in sys.argv:
     print("add, remove and hunk are not all distinct"); bad = True
+def title_colour(text, danger, dialog):
+    """The window title is drawn by Neovim (a float title): a discard confirm must be in the danger colour,
+    the plain window must not. Returns an error line or None."""
+    want = "Confirm" if dialog else "Git diff"
+    for r in rows:
+        line = "".join(c[0] for c in r)
+        i = line.find(want)
+        if i >= 0 and "\u256d" in line:
+            fg = r[i][1]
+            if dialog and tuple(fg or ()) != danger:
+                return f"title {want!r} is {fg}, expected the danger colour {danger}"
+            if not dialog and tuple(fg or ()) == danger:
+                return f"title {want!r} is in the danger colour outside a confirm"
+            print(f"title {want!r}: fg {fg}" + (" (danger)" if dialog else ""))
+            return None
+    return f"title {want!r} not on screen"
+
+
 def window_cells(text, default_bg):
     """Like cells.check, but only the cells right of the window's own left border: Neovim's number
     column and other buffers behind a smaller float are not the viewer's colours."""
@@ -61,6 +79,12 @@ def window_cells(text, default_bg):
     return worst
 
 
+if "--danger" in sys.argv:
+    d = tuple(int(x) for x in sys.argv[sys.argv.index("--danger") + 1].split(","))
+    err = title_colour(text, d, "--dialog" in sys.argv)
+    if err:
+        print(err)
+        bad = True
 w = window_cells(text, bg)
 for k, (c, at) in w.items():
     print(f"{k}: min contrast {c:.2f} at {at}" + ("  (core chrome, informational)" if k == "title" else ""))

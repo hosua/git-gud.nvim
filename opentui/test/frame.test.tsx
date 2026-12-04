@@ -1,4 +1,7 @@
 import { expect, test } from "bun:test";
+import { mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { testRender } from "@opentui/react/test-utils";
 import { footerKey } from "opentui-nvim";
 import { DEFAULT_THEME } from "opentui-nvim/theme";
@@ -54,5 +57,33 @@ test("every footer entry dispatches its advertised action; an unlisted key does 
     expect(actions).toEqual(keys.map((k) => k.action));
   } finally {
     await act(async () => r.renderer.destroy());
+  }
+});
+
+test("a confirm publishes a danger title for the Neovim float, other states a plain one", async () => {
+  const file = join(mkdtempSync(join(tmpdir(), "gg-title-")), "title");
+  process.env.GIT_GUD_TITLE_FILE = file;
+  try {
+    for (const dialog of ["", "confirm", ""] as const) {
+      const r = await testRender(
+        <Screen state={{ ...initial(parse(patch)), dialog }} theme={DEFAULT_THEME} mode="diff" label="diff" message="" onKey={() => {}} />,
+        { width: 60, height: 10 },
+      );
+      await act(async () => {
+        await r.renderOnce();
+      });
+      await act(async () => r.renderer.destroy());
+    }
+    const lines = readFileSync(file, "utf8")
+      .trim()
+      .split("\n")
+      .map((l) => JSON.parse(l));
+    expect(lines).toEqual([
+      { title: "Git diff", danger: false },
+      { title: "Confirm discard", danger: true },
+      { title: "Git diff", danger: false },
+    ]);
+  } finally {
+    delete process.env.GIT_GUD_TITLE_FILE;
   }
 });

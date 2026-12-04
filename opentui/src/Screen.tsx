@@ -1,6 +1,8 @@
 import { useKeyboard, useTerminalDimensions } from "@opentui/react";
 import { footerKey, keyName, noRpc, Rows, type Theme, usePublishLegend, Window } from "opentui-nvim";
+import { useEffect } from "react";
 import { bindings, type State } from "./model.ts";
+import { publishTitle } from "./title.ts";
 import { rows } from "./view.ts";
 
 const rpc = noRpc();
@@ -24,6 +26,11 @@ export function Screen(p: {
     priority:
       k.action === "cancel" || ["q", "?", "s", "u", "x"].includes(k.key) ? 0 : ["g", "G", "/", "n", "N", "}", "{"].includes(k.key) ? 2 : 1,
   }));
+  const title = p.state.dialog === "confirm" ? (p.mode === "staged" ? "Confirm unstage" : "Confirm discard") : "Git diff";
+  const danger = p.state.dialog === "confirm";
+  useEffect(() => {
+    publishTitle(title, danger);
+  }, [title, danger]);
   usePublishLegend(legend.map((v) => [v.key, v.desc]));
   useKeyboard((e) => {
     const name = keyName(e);
@@ -37,13 +44,13 @@ export function Screen(p: {
   });
   return (
     <Window
-      title={p.state.dialog === "confirm" ? (p.mode === "staged" ? "Confirm unstage" : "Confirm discard") : "Git diff"}
+      title={title}
       size={{ w, h }}
       theme={p.theme}
       rpc={rpc}
       legend={legend}
       chrome={!process.env.OPENTUI_NVIM_LEGEND}
-      danger={p.state.dialog === "confirm"}
+      danger={danger}
     >
       {(size) => (
         <Rows
