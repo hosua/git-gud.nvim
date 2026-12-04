@@ -82,6 +82,16 @@ The plugin sets its keys in `setup()`, so list them in `keys` as well: lazy.nvim
 
 ## Keymaps
 
+With a built `opentui.nvim`, `<leader>gs` (`:GitGud home`) opens Status, Log,
+Branches and Stash. Jump directly with `:GitGud log`, `:GitGud branches` or
+`:GitGud stash`. `.` lists actions for the row; `:` opens all commands (`/`
+filters them). `<leader>g?` opens the command palette outside Home.
+`<leader>gc` opens the commit form directly. Toggle “Edit full message in
+Neovim” and submit for a gitcommit buffer; `:write` returns to the form.
+Amend, discard, checkout, reset, revert, merge, rebase, branch deletion,
+stash pop and drop ask before acting. Reset is soft; branch deletion is
+merged-only. `<leader>gg` remains available for lazygit.
+
 `setup()` installs these unless `keymaps = false`.
 
 | Key | Mode | What it does |
@@ -193,6 +203,9 @@ require("git-gud").setup {
     raw = "<leader>gp",
     yank_link = "<leader>gL",
     open_repo = "<leader>go",
+    home = "<leader>gs",
+    commit = "<leader>gc",
+    palette = "<leader>g?",
     -- Only in gitsigns-blame buffers.
     blame_open = "gx",
     -- Open the last diff on the web. No key by default.
