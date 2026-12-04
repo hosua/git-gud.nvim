@@ -81,6 +81,8 @@ function M.dispatch(id, ctx)
     end)
   end
   local ui = require "opentui.ui"
+  -- Pin what the user is shown: the confirmed discard must hit that very file.
+  local sig = id == "discard" and row and repo.fingerprint(ctx.dir, row) or nil
   local function execute()
     if id == "commit" or id == "amend" then
       require("git-gud.screens.commit").open(ctx, id == "amend")
@@ -134,7 +136,7 @@ function M.dispatch(id, ctx)
         end,
       }
     else
-      ctx.apply(id, row)
+      ctx.apply(id, row, sig and { sig = sig } or nil)
     end
   end
   if m.confirm then

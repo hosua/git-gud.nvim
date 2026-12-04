@@ -129,7 +129,16 @@ local function clean(dir)
   assert(#records == 0, "Commit or stash local changes first")
 end
 
-local function file_action(dir, action, row)
+--- Identity of a worktree file as the user saw it when confirming a discard.
+function M.fingerprint(dir, row)
+  local stat = row and row.name and vim.uv.fs_lstat(dir .. "/" .. row.name)
+  if not stat then
+    return "absent"
+  end
+  return table.concat({ stat.type, stat.size, stat.mtime.sec, stat.mtime.nsec, stat.ino }, ":")
+end
+
+local function file_action(dir, action, row, opts)
   local rows = groups()
   files(dir, rows)
   local allowed = action == "stage" and { "untracked", "unstaged", "conflicts" }
@@ -139,6 +148,9 @@ local function file_action(dir, action, row)
     for _, current in ipairs(rows[group]) do
       if row and row.group == group and row.name == current.data.name then
         local path = row.name
+        if action == "discard" and opts and opts.sig and opts.sig ~= M.fingerprint(dir, row) then
+          error("This file changed after you confirmed; refresh Home and review it again", 0)
+        end
         if action == "stage" then
           return run(dir, "--literal-pathspecs", "add", "--", path)
         elseif action == "unstage" then
@@ -183,7 +195,7 @@ end
 function M.apply(dir, action, row, opts)
   opts = opts or {}
   if action == "stage" or action == "unstage" or action == "discard" then
-    return file_action(dir, action, row)
+    return file_action(dir, action, row, opts)
   elseif action == "stage_all" then
     return run(dir, "add", "-A", "--", ".")
   elseif action == "commit" then
