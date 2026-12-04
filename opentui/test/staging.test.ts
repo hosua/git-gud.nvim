@@ -95,4 +95,7 @@ test("source forms, literal path limits, patch text and historical read-only", a
   expect(commit[0]?.path).toBe("a file");
   await expect(mutate(opts("show"), initial(commit), "x")).rejects.toThrow();
   expect(await load({ ...opts("patch", "unused"), text: git("diff") })).toEqual(await load({ ...opts(), paths: ["a file"] }));
+  const text = git("diff");
+  writeFileSync(join(cwd, "changes.patch"), text);
+  expect(await load(parseArgs(["--mode=patch", `--text=${text}`]))).toEqual(await load(opts("patch", "changes.patch")));
 });

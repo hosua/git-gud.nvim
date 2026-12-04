@@ -23,6 +23,7 @@ export function parseArgs(args: string[]): Options {
     }
     if (a.startsWith("--cwd=")) o.cwd = resolve(a.slice(6));
     else if (a.startsWith("--target=")) o.target = a.slice(9);
+    else if (a.startsWith("--text=")) o.text = a.slice(7);
     else if (a.startsWith("--mode=") && MODES.includes(a.slice(7) as Mode)) o.mode = a.slice(7) as Mode;
     else throw Error(`Unknown option: ${a}`);
   }
