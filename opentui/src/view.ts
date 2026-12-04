@@ -80,7 +80,7 @@ export function rows(
         [
           {
             t: left,
-            fg: item && fileTop + n === s.file ? k.select_fg : k.fg,
+            fg: item && fileTop + n === s.file ? k.select_fg : tokenColor(theme, "change", "label"),
             bg: item && fileTop + n === s.file ? k.select_bg : undefined,
           },
         ],

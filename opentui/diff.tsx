@@ -119,7 +119,7 @@ function App({ start, quit }: { start: Options; quit: () => void }) {
     <Screen
       state={s}
       theme={theme}
-      mode={opts.mode}
+      mode={opts.mode === "diff" && opts.target === "HEAD" ? "worktree" : opts.mode}
       writable={writable(opts)}
       label={[opts.mode, opts.target].filter(Boolean).join(" ")}
       message={message}

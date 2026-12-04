@@ -60,6 +60,29 @@ test("files panel stages a complete file; staged discard only unstages", async (
   expect(git("diff", "--cached")).toBe("");
   expect(readFileSync(join(cwd, "a file"), "utf8")).toBe(changed);
 });
+test("HEAD: sequential stages and unstage operate on matching hunks even when the index is mixed", async () => {
+  const o = opts("diff", "HEAD");
+  await mutate(o, initial(await load(o)), "s");
+  const state = initial(await load(o));
+  await expect(mutate(o, state, "x")).rejects.toThrow();
+  await mutate(o, reduce(state, "}"), "s");
+  expect(git("show", ":a file")).toBe(changed);
+  await mutate(o, state, "u");
+  expect(git("show", ":a file")).toBe(`${original}\nlast`);
+});
+test("partial creation, reverse and discard retain file mode, tabs, CRLF and missing EOF newline", async () => {
+  const o = { ...opts(), paths: ["new name"] };
+  const staged = { ...o, mode: "staged" as const };
+  writeFileSync(join(cwd, "new name"), "\tfirst\r\nsecond\nlast");
+  const first = (s: ReturnType<typeof initial>) => reduce(reduce(s, "j"), "V");
+  await mutate(o, first(initial(await load(o))), "s");
+  expect(git("show", ":new name")).toBe("\tfirst\r\n");
+  await mutate(o, initial(await load(o)), "S");
+  await mutate(staged, first(initial(await load(staged))), "u");
+  expect(git("show", ":new name")).toBe("second\nlast");
+  await mutate(o, initial(await load(o)), "x");
+  expect(readFileSync(join(cwd, "new name"), "utf8")).toBe("second\nlast");
+});
 test("source forms, literal path limits, patch text and historical read-only", async () => {
   expect(() => opts("show", "--stat")).toThrow();
   writeFileSync(join(cwd, "-new"), "new\n");

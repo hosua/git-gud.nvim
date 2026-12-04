@@ -2,7 +2,7 @@
 // parsing git's human-readable status to decide which paths to change.
 import { resolve } from "node:path";
 import type { State } from "./model.ts";
-import { parse, selection } from "./patch.ts";
+import { type FileDiff, parse, selection } from "./patch.ts";
 
 const MODES = ["diff", "staged", "show", "worktree", "branch", "patch"] as const;
 export type Mode = (typeof MODES)[number];
@@ -83,10 +83,43 @@ export function chosen(s: State, whole = false, reverse = false) {
   if (!f) throw Error("No file selected");
   return whole || s.panel === "files" ? f.raw : selection(f, s.line, s.anchor, reverse);
 }
+
+// HEAD shows staged and unstaged work together. Before acting there, locate
+// the reviewed hunks in the actual patch to apply. Staging/discard shares
+// worktree coordinates; unstaging shares HEAD coordinates. Never identify a
+// hunk just by its contents: the same text can occur twice in the file.
+function againstIndex(s: State, actual: FileDiff | undefined, whole: boolean, unstage: boolean, reverse: boolean) {
+  const mismatch = () => new Error("Selection differs from the index; switch to staged/unstaged (i)");
+  if (!actual) throw mismatch();
+  if (whole) return actual.raw;
+  const reviewed = s.files[s.file]!;
+  if (reviewed.raw === actual.raw) return chosen(s, false, reverse);
+  const hunkAt = (n: number) => reviewed.hunks.findLastIndex((start) => start <= n);
+  const lo = hunkAt(Math.min(s.anchor ?? s.line, s.line)),
+    hi = hunkAt(Math.max(s.anchor ?? s.line, s.line));
+  if (lo < 0 || reviewed.status !== actual.status) throw mismatch();
+  const coordinate = (r: string) => /^@@ -(\d+(?:,\d+)?) \+(\d+(?:,\d+)?) @@/.exec(r)?.[unstage ? 1 : 2];
+  let first = -1;
+  for (let h = lo; h <= hi; h++) {
+    const start = reviewed.hunks[h]!;
+    const at = actual.hunks.findIndex((n) => coordinate(actual.rows[n]!) === coordinate(reviewed.rows[start]!));
+    if (at < 0 || (first >= 0 && at !== first + h - lo)) throw mismatch();
+    if (first < 0) first = at;
+    const n = actual.hunks[at]!;
+    const body = reviewed.rows.slice(start + 1, reviewed.hunks[h + 1]);
+    const other = actual.rows.slice(n + 1, actual.hunks[at + 1]);
+    if (body.length !== other.length || !body.every((r, i) => r === other[i])) throw mismatch();
+  }
+  const offset = actual.hunks[first]! - reviewed.hunks[lo]!;
+  return selection(actual, s.line + offset, s.anchor === null ? null : s.anchor + offset, reverse);
+}
 export async function mutate(o: Options, s: State, key: "s" | "S" | "u" | "x") {
   if (!writable(o)) throw Error("This source is read-only");
   const staged = o.mode === "staged";
-  if ((key === "u" && !staged) || ((key === "s" || key === "S") && staged)) throw Error("Switch staged/unstaged source first");
+  const combined = o.target === "HEAD" || o.mode === "worktree";
+  const unstage = staged || key === "u",
+    reverse = unstage || key === "x";
+  if ((key === "u" && !staged && !combined) || ((key === "s" || key === "S") && staged)) throw Error("Switch staged/unstaged source first");
   const file = s.files[s.file];
   if (!file) throw Error("No file selected");
   const root = await repoRoot(o.cwd);
@@ -95,16 +128,18 @@ export async function mutate(o: Options, s: State, key: "s" | "S" | "u" | "x") {
   const fresh = (await load(o)).find((f) => f.raw === file.raw);
   if (!fresh) throw Error("File changed; reload before applying");
   const whole = key === "S" || s.panel === "files";
-  let patch = chosen(s, whole, staged || key === "x");
-  if (!staged && (o.target === "HEAD" || o.mode === "worktree")) {
-    const unstaged = (await load({ ...o, mode: "diff", target: undefined })).find((f) => f.path === file.path);
-    if (whole && key !== "x" && unstaged) patch = unstaged.raw;
-    else if (unstaged?.raw !== file.raw) throw Error("Index differs from HEAD; switch to staged/unstaged (i)");
-  }
+  let patch: string;
+  if (!staged && combined) {
+    const actual = (await load({ ...o, mode: unstage ? "staged" : "diff", target: undefined })).find((f) => f.path === file.path);
+    // A whole-file discard must not remove lines absent from the displayed
+    // diff (e.g. an unstaged edit that cancels an already staged change).
+    if (key === "x" && whole && actual?.raw !== file.raw) throw Error("Switch to unstaged (i) before discarding the file");
+    patch = againstIndex(s, actual, whole, unstage, reverse);
+  } else patch = chosen(s, whole, reverse);
   if (file.status === "U") throw Error("Resolve the conflict before staging");
   await git(
     root,
-    ["apply", "--whitespace=nowarn", ...(key === "x" && !staged ? [] : ["--cached"]), ...(staged || key === "x" ? ["-R"] : []), "-"],
+    ["apply", "--whitespace=nowarn", ...(key === "x" && !staged ? [] : ["--cached"]), ...(reverse ? ["-R"] : []), "-"],
     patch,
   );
 }
