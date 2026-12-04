@@ -106,11 +106,12 @@ smoke_keys q
 echo "== unlisted keys are inert"
 fixture; open diff
 smoke_screen >"$tmp/s0"; w0=$(work | sha256sum); c0=$(cached | sha256sum)
-for k in a b c d f g h l m n o p r t v w z A B C D E F G H I J K L M N O P Q T U W X Y Z 2 3 4 5 6 7 8 9 / : , . ';' "'" '=' '-' '+' '<' '>' '"' '\' '`' '~' '@' '#' '$' '%' '^' '&' '*' '(' ')' '_' '!' ; do
+# g G J K n N / are standard navigation (rule 07) and tested below
+for k in a b c d f h l m o p r t v w z A B C D E F H I L M O P Q T U W X Y Z 2 3 4 5 6 7 8 9 : , . ';' "'" '=' '-' '+' '<' '>' '"' '\' '`' '~' '@' '#' '$' '%' '^' '&' '*' '(' ')' '_' '!' ; do
   tmux -L "$SMOKE_SOCK" send-keys -l -- "$k"
 done
 sleep 1
-for k in C-a C-b C-d C-f C-u C-w C-x C-z Home End PageDown PageUp BSpace Space Left Right; do tmux -L "$SMOKE_SOCK" send-keys "$k"; done
+for k in C-a C-b C-f C-w C-x C-z Home End PageDown PageUp BSpace Space Left Right; do tmux -L "$SMOKE_SOCK" send-keys "$k"; done
 sleep 1
 smoke_screen >"$tmp/s1"
 check "screen unchanged" diff -q "$tmp/s0" "$tmp/s1"
@@ -118,12 +119,32 @@ check "worktree unchanged" test "$(work | sha256sum)" = "$w0"
 check "index unchanged" test "$(cached | sha256sum)" = "$c0"
 smoke_keys q
 
+echo "== standard navigation (07): gg G J K C-d C-u S-Down S-Up / n N"
+fixture; open diff
+smoke_keys G
+smoke_screen >"$tmp/g"; check "G: cursor on the last row" grep -qE '▸ +line 40' "$tmp/g"
+smoke_keys g; smoke_keys g; smoke_screen >"$tmp/gg"; check "gg: cursor on the first row" grep -qE '▸ +@@ -1,6' "$tmp/gg"
+smoke_keys J; smoke_screen >"$tmp/j"; check "J: next hunk" grep -qE '▸ +@@ -18' "$tmp/j"
+smoke_keys C-d; smoke_screen >"$tmp/cd"; check "C-d: next hunk" grep -qE '▸ +@@ -34' "$tmp/cd"
+smoke_keys K; smoke_screen >"$tmp/k"; check "K: previous hunk" grep -qE '▸ +@@ -18' "$tmp/k"
+smoke_keys C-u; smoke_screen >"$tmp/cu"; check "C-u: previous hunk" grep -qE '▸ +@@ -1,6' "$tmp/cu"
+smoke_keys S-Down; smoke_screen >"$tmp/sd"; check "S-Down: next hunk" grep -qE '▸ +@@ -18' "$tmp/sd"
+smoke_keys S-Up; smoke_screen >"$tmp/su"; check "S-Up: previous hunk" grep -qE '▸ +@@ -1,6' "$tmp/su"
+smoke_keys g; smoke_keys j; smoke_keys g; smoke_screen >"$tmp/g1"; check "g then another key is not gg" grep -qE '▸ +line 1 +│' "$tmp/g1"
+smoke_keys /; smoke_type 'ADDED 20b'; smoke_expect '/ADDED 20b'; smoke_keys Enter; smoke_screen >"$tmp/s"
+check "/ finds the row" grep -qE '▸ \+ADDED 20b' "$tmp/s"
+smoke_keys n; smoke_screen >"$tmp/n"; check "n wraps to the same single match" grep -qE '▸ \+ADDED 20b' "$tmp/n"
+smoke_keys /; smoke_type 'line 3'; smoke_keys Enter; smoke_keys n; smoke_keys N
+smoke_keys /; smoke_type 'nothing like this'; smoke_keys Enter; smoke_expect 'Pattern not found'
+smoke_keys /; smoke_type 'x'; smoke_keys Escape; smoke_reject '/x'
+check "typing in the search prompt never acts on the repo" test -z "$(cached)"
+smoke_keys q
 echo "== ? lists every key of the legend"
 fixture; open diff
 smoke_keys '?'; smoke_expect 'Keys \('
 all=""
 for page in 1 2 3 4 5 6; do all+=$(smoke_screen); smoke_keys j; done
-for want in 'tab panel' '1 files' '0 diff' '\? keys' 'j down' 'k up' 'next hunk' 'prev hunk' 'next file' 'prev file' 'V select' 's stage' 'S stage file' 'x discard' 'e edit' 'y yank' 'i staged' 'R reload' 'q close'; do
+for want in 'tab panel' '1 files' '0 diff' '\? keys' 'j down' 'k up' 'next hunk' 'prev hunk' 'next file' 'prev file' 'V select' 's stage' 'S stage file' 'x discard' 'next match' 'prev match' 'search' 'first' 'last' 'e edit' 'y yank' 'i staged' 'R reload' 'q close'; do
   grep -qE -- "$want" <<<"$all" && echo "  ok    help lists /$want/" || { echo "  FAIL  help does not list /$want/"; fails=$((fails + 1)); }
 done
 smoke_keys '?'; smoke_reject 'Keys \('

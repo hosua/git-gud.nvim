@@ -13,18 +13,27 @@ export function Screen(p: {
   writable?: boolean;
   helpPage?: number;
   onKey: (action: string) => void;
+  /** Every key by name, unresolved: the owner of the state decides what it means when its turn comes. */
+  onRaw?: (name: string) => void;
 }) {
   const { width: w, height: h } = useTerminalDimensions();
   const keys = bindings(p.state, p.mode, p.writable);
   const legend = keys.map((k) => ({
     ...k,
-    key: footerKey(k.key === "return" ? "enter" : k.key === "escape" ? "Esc" : k.key),
-    priority: ["q", "?", "s", "u", "x", "n"].includes(k.key) ? 0 : 1,
+    key: footerKey(k.label ?? (k.key === "return" ? "enter" : k.key === "escape" ? "Esc" : k.key)),
+    priority:
+      k.action === "cancel" || ["q", "?", "s", "u", "x"].includes(k.key) ? 0 : ["g", "G", "/", "n", "N", "}", "{"].includes(k.key) ? 2 : 1,
   }));
   usePublishLegend(legend.map((v) => [v.key, v.desc]));
   useKeyboard((e) => {
-    const k = keys.find((v) => v.key === keyName(e));
-    if (k) p.onKey(k.action);
+    const name = keyName(e);
+    if (!name) return;
+    if (p.onRaw) {
+      p.onRaw(name);
+      return;
+    }
+    const k = keys.find((v) => v.key === name || v.also?.includes(name));
+    if (k) p.onKey(name === k.key ? k.action : name);
   });
   return (
     <Window

@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { testRender } from "@opentui/react/test-utils";
+import { footerKey } from "opentui-nvim";
 import { DEFAULT_THEME } from "opentui-nvim/theme";
 import { act } from "react";
 import { bindings, initial } from "../src/model";
@@ -46,7 +47,7 @@ test("every footer entry dispatches its advertised action; an unlisted key does 
     const names: Record<string, string> = { up: "ARROW_UP", down: "ARROW_DOWN", tab: "TAB" };
     const icons: Record<string, string> = { up: "↑", down: "↓", tab: "⇥" };
     for (const k of keys) {
-      expect(footer).toContain(`${icons[k.key] ?? k.key} ${k.desc}`);
+      expect(footer).toContain(`${k.label ? footerKey(k.label) : (icons[k.key] ?? k.key)} ${k.desc}`);
       await act(async () => r.mockInput.pressKey(names[k.key] ?? k.key));
     }
     await act(async () => r.mockInput.pressKey("t"));

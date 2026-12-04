@@ -71,8 +71,8 @@ exports[`frame: error 1`] = `
 `;
 
 exports[`frame: small 1`] = `
-"terminal too small:
-24x10, need 28x6
+"window too small: 24x10,
+needs 28x6
 
 
 
