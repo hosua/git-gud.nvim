@@ -79,12 +79,12 @@ function M.open(ctx, row)
     columns = 1,
     start = ui.features.start and state.hunks[1] and "hunk-1" or nil,
     keys = {
-      { key = "o", desc = "keep ours", action = "ours", priority = 4 },
-      { key = "t", desc = "keep theirs", action = "theirs", priority = 4 },
-      { key = "b", desc = "keep both", action = "both", priority = 3 },
-      { key = "u", desc = "undo", action = "undo", priority = 3 },
+      { key = "o", desc = "keep ours", action = "ours", priority = 1 },
+      { key = "t", desc = "keep theirs", action = "theirs", priority = 1 },
+      { key = "b", desc = "keep both", action = "both", priority = 2 },
+      { key = "u", desc = "undo", action = "undo", priority = 2 },
       { key = "s", desc = "mark resolved", action = "stage", priority = 2 },
-      { key = "e", desc = "edit file", action = "edit", priority = 2 },
+      { key = "e", desc = "edit file", action = "edit", priority = 3 },
     },
     sections = { { id = "hunks", title = "Conflicts", rows = rows(state.hunks) } },
     preview = {

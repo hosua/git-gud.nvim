@@ -54,15 +54,15 @@ function M.open(ctx, plan)
     render(entries[i].oid)
   end
   local keys = {
-    { key = "p", desc = "pick", action = "pick", priority = 3 },
-    { key = "s", desc = "squash", action = "squash", priority = 3 },
-    { key = "f", desc = "fixup", action = "fixup", priority = 3 },
-    { key = "d", desc = "drop", action = "drop", priority = 3, danger = true, confirm = false },
-    { key = "r", desc = "reword", action = "reword", priority = 3 },
-    { key = "e", desc = "stop", action = "edit", priority = 2 },
-    { key = "<A-k>", desc = "move up", action = "up", priority = 2 },
-    { key = "<A-j>", desc = "move down", action = "down", priority = 2 },
-    { key = "<C-s>", desc = "start", action = "start", priority = 4 },
+    { key = "p", desc = "pick", action = "pick", priority = 2 },
+    { key = "s", desc = "squash", action = "squash", priority = 2 },
+    { key = "f", desc = "fixup", action = "fixup", priority = 2 },
+    { key = "d", desc = "drop", action = "drop", priority = 1, danger = true, confirm = false },
+    { key = "r", desc = "reword", action = "reword", priority = 2 },
+    { key = "e", desc = "stop", action = "edit", priority = 3 },
+    { key = "<C-k>", desc = "move up", action = "up", priority = 3 },
+    { key = "<C-j>", desc = "move down", action = "down", priority = 3 },
+    { key = "<C-s>", desc = "start", action = "start", priority = 1 },
   }
   handle = ui.list {
     id = "git-gud.rebase-plan",

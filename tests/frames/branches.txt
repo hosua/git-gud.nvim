@@ -1,7 +1,7 @@
 ╭──────────────────────────────────────── Git Home · main ─────────────────────────────────────────╮
-│ 1 Status  2 Log  3 Branches  4 Stash                                                             │
+│ 1 Status  2 Log  3 Branches  4 Stash  5 Reflog  6 Repo                                           │
 │──────────────────────────────────────────────────────────────────────────────────────────────────│
-│▾ Local  (2)                                         │ local_refs: refs/heads/main                │
+│▾ Local  (2)                                         │ main                                       │
 │  • main   current ·  2 minutes ago main revision    │  Loading…                                  │
 │  • topic   2 minutes ago topic revision             │                                            │
 │                                                     │                                            │
