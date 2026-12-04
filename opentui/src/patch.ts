@@ -97,24 +97,50 @@ export function selection(file: FileDiff, line: number, anchor: number | null, r
     const body: string[] = [];
     let old = 0,
       next = 0,
-      keep = false,
       touched = false;
+    // A "\ No newline" row belongs to the row before it, whatever happens to
+    // that row. Keep it as a flag so it follows the line it describes.
+    const rows: { row: string; n: number; marker?: string }[] = [];
     for (let n = start + 1; n < end; n++) {
-      let row = file.rows[n]!;
+      const row = file.rows[n]!;
       if (row[0] === "\\") {
-        if (keep) body.push(row);
+        if (rows.length) rows.at(-1)!.marker = row;
+      } else rows.push({ row, n });
+    }
+    // `own` rows exist in the file the patch is applied to; they stay as
+    // context unless selected. The other side only exists if selected.
+    const own = reverse ? "+" : "-";
+    const items: { row: string; marker?: string; inResult: boolean; convert: boolean }[] = [];
+    for (const { row, n, marker } of rows) {
+      const sign = row[0];
+      if (sign !== "-" && sign !== "+") items.push({ row, marker, inResult: true, convert: false });
+      else if (n >= lo && n <= hi) {
+        touched = true;
+        items.push({ row, marker, inResult: sign !== own, convert: false });
+      } else if (sign === own) items.push({ row: ` ${row.slice(1)}`, marker, inResult: true, convert: true });
+    }
+    for (const [i, it] of items.entries()) {
+      // A line without a final newline can only be the last line of the
+      // result. If more lines follow it in the result it gains its newline.
+      // A line that exists in the file needs a -/+ pair to say so; a selected
+      // line from the other side simply drops its marker.
+      if (it.marker && it.inResult && items.slice(i + 1).some((x) => x.inResult)) {
+        const text = it.row.slice(1);
+        if (it.convert) {
+          body.push(...(reverse ? [`-${text}`, `+${text}`, it.marker] : [`-${text}`, it.marker, `+${text}`]));
+          old++;
+          next++;
+        } else if (it.row[0] === "-" || it.row[0] === "+") {
+          body.push(it.row);
+          if (it.row[0] !== "+") old++;
+          if (it.row[0] !== "-") next++;
+        } else throw Error("Select the whole file: partial selection around a missing final newline");
         continue;
       }
-      keep = true;
-      if (row[0] === "-" || row[0] === "+") {
-        if (n >= lo && n <= hi) touched = true;
-        else if (row[0] === (reverse ? "+" : "-")) row = ` ${row.slice(1)}`;
-        else keep = false;
-      }
-      if (!keep) continue;
-      if (row[0] !== "+") old++;
-      if (row[0] !== "-") next++;
-      body.push(row);
+      body.push(it.row);
+      if (it.marker) body.push(it.marker);
+      if (it.row[0] !== "+") old++;
+      if (it.row[0] !== "-") next++;
     }
     if (!touched) continue;
     changed = true;
