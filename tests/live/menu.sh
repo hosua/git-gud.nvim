@@ -4,7 +4,7 @@
 # input (a..b, a...b, a ref, a bad ref), q and Esc, fetch failure, detached
 # HEAD, no trunk, and the merge conflict warning.
 set -uo pipefail
-source "$(dirname "$(readlink -f "$0")")/lib.sh"
+source "$(dirname "$(readlink -f "$0")")/lib/gg_lib.sh"
 fail=0
 ok() { "$@" || fail=1; }
 menu() { smoke_type ' gD'; sleep 3; }
