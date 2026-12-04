@@ -3,10 +3,39 @@
 local git = require "git-gud.git"
 local M = {}
 
+--- Refuse with a plain message. `assert` in Neovim prefixes file:line, which
+--- would reach the user's notice.
+local function need(cond, msg)
+  if not cond then
+    error(msg, 0)
+  end
+  return cond
+end
+
+--- Git writes CONFLICT lines to stdout and the reason to stderr; show both.
+local function failure(res)
+  local parts = {}
+  for _, text in ipairs { res.stdout or "", res.stderr or "" } do
+    text = vim.trim(text)
+    if text ~= "" then
+      parts[#parts + 1] = text
+    end
+  end
+  if #parts == 0 then
+    return "git command failed"
+  end
+  local lines = vim.split(table.concat(parts, "\n"), "\n", { plain = true })
+  if #lines > 14 then
+    lines = vim.list_slice(lines, 1, 14)
+    lines[#lines + 1] = "…"
+  end
+  return table.concat(lines, "\n")
+end
+
 local function run(dir, ...)
   local res = git.run(dir, ...)
   if res.code ~= 0 then
-    error(res.stderr ~= "" and res.stderr or "git command failed", 0)
+    error(failure(res), 0)
   end
   return res.stdout
 end
@@ -25,7 +54,9 @@ local function status(dir)
       "--ignore-submodules=none",
     }, { cwd = dir })
     :wait()
-  assert(res.code == 0, res.stderr)
+  if res.code ~= 0 then
+    error(failure(res), 0)
+  end
   local records = vim.split(res.stdout, "\0", { plain = true, trimempty = true })
   local header = table.remove(records, 1)
   return records, header:sub(4)
@@ -84,8 +115,21 @@ end
 function M.read(dir)
   local rows = groups()
   local header = files(dir, rows)
-  if git.rev_exists(dir, "MERGE_HEAD") then
-    header = header .. " · merge in progress"
+  for _, state in ipairs {
+    { "MERGE_HEAD", "merge" },
+    { "rebase-merge", "rebase" },
+    { "rebase-apply", "rebase" },
+    { "REVERT_HEAD", "revert" },
+    { "CHERRY_PICK_HEAD", "cherry-pick" },
+  } do
+    local path = git.line(dir, "rev-parse", "--git-path", state[1])
+    if path:sub(1, 1) ~= "/" then
+      path = dir .. "/" .. path
+    end
+    if vim.uv.fs_stat(path) then
+      header = header .. " · " .. state[2] .. " in progress"
+      break
+    end
   end
   if git.has_commits(dir) then
     local log = run(
@@ -126,16 +170,30 @@ end
 
 local function clean(dir)
   local records = status(dir)
-  assert(#records == 0, "Commit or stash local changes first")
+  need(#records == 0, "Commit or stash local changes first")
 end
 
---- Identity of a worktree file as the user saw it when confirming a discard.
+--- Identity of a worktree file as the user saw it when confirming a discard:
+--- the kind plus a hash of its bytes (or of the link target), so a same-size
+--- edit with a restored mtime still counts as a change.
 function M.fingerprint(dir, row)
-  local stat = row and row.name and vim.uv.fs_lstat(dir .. "/" .. row.name)
+  local path = row and row.name and dir .. "/" .. row.name
+  local stat = path and vim.uv.fs_lstat(path)
   if not stat then
     return "absent"
   end
-  return table.concat({ stat.type, stat.size, stat.mtime.sec, stat.mtime.nsec, stat.ino }, ":")
+  if stat.type == "link" then
+    return "link:" .. vim.fn.sha256(vim.uv.fs_readlink(path) or "")
+  elseif stat.type ~= "file" then
+    return stat.type
+  end
+  local f = io.open(path, "rb")
+  if not f then
+    return "unreadable"
+  end
+  local bytes = f:read "*a"
+  f:close()
+  return "file:" .. vim.fn.sha256(bytes)
 end
 
 local function file_action(dir, action, row, opts)
@@ -160,20 +218,20 @@ local function file_action(dir, action, row, opts)
           return run(dir, "--literal-pathspecs", "restore", "--staged", "--", path)
         elseif group == "untracked" then
           local stat = vim.uv.fs_lstat(dir .. "/" .. path)
-          assert(stat and (stat.type == "file" or stat.type == "link"), "Not an untracked file")
+          need(stat and (stat.type == "file" or stat.type == "link"), "Not an untracked file")
           return run(dir, "--literal-pathspecs", "clean", "-f", "--", path)
         else
           -- `git restore` can recursively remove an untracked directory in
           -- order to recreate the tracked file that used to occupy its path.
           local stat = vim.uv.fs_lstat(dir .. "/" .. path)
-          assert(
+          need(
             not stat or stat.type == "file" or stat.type == "link",
             "Refusing to replace a directory or special file"
           )
           local parent = vim.fs.dirname(path)
           while parent and parent ~= "." do
             stat = vim.uv.fs_lstat(dir .. "/" .. parent)
-            assert(not stat or stat.type == "directory", "Refusing to replace a parent path")
+            need(not stat or stat.type == "directory", "Refusing to replace a parent path")
             parent = vim.fs.dirname(parent)
           end
           return run(dir, "--literal-pathspecs", "restore", "--worktree", "--", path)
@@ -185,8 +243,8 @@ local function file_action(dir, action, row, opts)
 end
 
 local function verify_ref(dir, row)
-  assert(row and row.ref and row.oid, "Select a ref first")
-  assert(
+  need(row and row.ref and row.oid, "Select a ref first")
+  need(
     git.line(dir, "rev-parse", "--verify", "--end-of-options", row.ref) == row.oid,
     "The selected ref changed; refresh Home"
   )
@@ -199,7 +257,7 @@ function M.apply(dir, action, row, opts)
   elseif action == "stage_all" then
     return run(dir, "add", "-A", "--", ".")
   elseif action == "commit" then
-    assert(type(opts.message) == "string" and vim.trim(opts.message) ~= "", "Write a commit message first")
+    need(type(opts.message) == "string" and vim.trim(opts.message) ~= "", "Write a commit message first")
     local args = { "commit", "-m", opts.message }
     if opts.amend then
       args[#args + 1] = "--amend"
@@ -218,7 +276,7 @@ function M.apply(dir, action, row, opts)
   verify_ref(dir, row)
   if action == "new_branch" or action == "rename" then
     local name = opts.name
-    assert(
+    need(
       type(name) == "string"
         and name:sub(1, 1) ~= "-"
         and git.line(dir, "check-ref-format", "--branch", name) == name
@@ -228,13 +286,13 @@ function M.apply(dir, action, row, opts)
     if action == "new_branch" then
       return run(dir, "branch", "--", name, row.oid)
     end
-    assert(row.group == "local_refs", "Select a local branch")
+    need(row.group == "local_refs", "Select a local branch")
     return run(dir, "branch", "-m", "--", row.name, name)
   elseif action == "delete_branch" then
-    assert(row.group == "local_refs", "Select a local branch")
+    need(row.group == "local_refs", "Select a local branch")
     return run(dir, "branch", "-d", "--", row.name)
   elseif action == "stash_drop" or action == "stash_pop" or action == "stash_apply" then
-    assert(row.group == "stashes", "Select a stash")
+    need(row.group == "stashes", "Select a stash")
     if action ~= "stash_drop" then
       clean(dir)
     end
@@ -247,13 +305,23 @@ function M.apply(dir, action, row, opts)
     return run(dir, "switch", "--no-overwrite-ignore", "--track", "--", row.ref)
   elseif action == "switch" or action == "checkout" then
     return run(dir, "switch", "--no-overwrite-ignore", "--detach", row.oid)
-  elseif action == "reset" then
-    return run(dir, "reset", "--soft", row.oid)
+  elseif action == "reset" or action == "reset_mixed" or action == "reset_hard" then
+    if action == "reset_hard" then
+      -- A hard reset rewrites tracked files, and would silently replace an
+      -- ignored file that the target commit tracks.
+      need(run(dir, "ls-files", "--others", "--ignored", "--exclude-standard") == "", "Move ignored files aside first")
+    end
+    return run(
+      dir,
+      "reset",
+      action == "reset" and "--soft" or action == "reset_mixed" and "--mixed" or "--hard",
+      row.oid
+    )
   elseif action == "merge" then
     return run(dir, "merge", "--no-edit", "--no-overwrite-ignore", row.ref)
   elseif action == "rebase" or action == "revert" then
     -- Neither command has checkout's --no-overwrite-ignore switch.
-    assert(run(dir, "ls-files", "--others", "--ignored", "--exclude-standard") == "", "Move ignored files aside first")
+    need(run(dir, "ls-files", "--others", "--ignored", "--exclude-standard") == "", "Move ignored files aside first")
     if action == "rebase" then
       return run(dir, "rebase", "--no-autostash", row.oid)
     end

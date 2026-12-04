@@ -5,7 +5,9 @@ local M = {}
 
 local function stamp(dir)
   local tree = git.run(dir, "write-tree")
-  assert(tree.code == 0, tree.stderr)
+  if tree.code ~= 0 then
+    error(vim.trim(tree.stderr), 0)
+  end
   return git.line(dir, "rev-parse", "--verify", "HEAD") .. ":" .. tree.stdout
 end
 
@@ -57,7 +59,9 @@ function M.open(ctx, amend)
           end)
         end
         local function submit()
-          assert(original == stamp(cwd), "HEAD or staged files changed. Review them and reopen the form.")
+          if original ~= stamp(cwd) then
+            error("HEAD or staged files changed. Review them and reopen the form.", 0)
+          end
           ctx.apply("commit", nil, { message = text, amend = values.amend, skip_hooks = values.skip_hooks })
         end
         if values.amend then

@@ -15,4 +15,4 @@
 │                                                     │                                            │
 │                                                     │                                            │
 │                                                     │                                            │
-╰────── ⏎ select  . row actions  : palette  y copy short hash  c checkout detached  q close ───────╯
+╰────── ⏎ select  . row actions  : palette  o open commit on the web  <C-r> refresh  q close ──────╯

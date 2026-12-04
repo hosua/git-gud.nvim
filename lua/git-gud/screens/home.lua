@@ -24,6 +24,12 @@ local TITLES = {
   stashes = "Stashes",
 }
 
+local RESET_MODES = {
+  { id = "soft", label = "soft", hint = "move HEAD only; index and files stay" },
+  { id = "mixed", label = "mixed", hint = "move HEAD and clear the index; files stay" },
+  { id = "hard", label = "hard", hint = "move HEAD and reset files: uncommitted work is lost", hl = "danger" },
+}
+
 local function ask(title, target, proceed)
   require("opentui.ui").confirm {
     title = title,
@@ -38,7 +44,7 @@ local function ask(title, target, proceed)
   }
 end
 
-local function preview(dir, data)
+local function preview(dir, data, label)
   if not data then
     return nil, "Nothing selected"
   end
@@ -65,7 +71,7 @@ local function preview(dir, data)
   if res.code ~= 0 and not (g == "untracked" and res.code == 1) then
     return nil, res.stderr
   end
-  return { diff = res.stdout }
+  return { diff = res.stdout, title = label }
 end
 
 function M.dispatch(id, ctx)
@@ -81,6 +87,11 @@ function M.dispatch(id, ctx)
     end)
   end
   local ui = require "opentui.ui"
+  if id == "reset" and not ctx.mode then
+    return palette.pick("Reset to " .. vim.fn.strtrans(row.name) .. " · mode", RESET_MODES, function(choice)
+      M.dispatch(id, vim.tbl_extend("force", ctx, { mode = choice.id }))
+    end)
+  end
   -- Pin what the user is shown: the confirmed discard must hit that very file.
   local sig = id == "discard" and row and repo.fingerprint(ctx.dir, row) or nil
   local function execute()
@@ -95,7 +106,8 @@ function M.dispatch(id, ctx)
       ui.toast("Copied " .. hash, { level = "ok" })
     elseif id == "edit" then
       ctx.leave(function()
-        vim.api.nvim_cmd({ cmd = "edit", args = { ctx.dir .. "/" .. row.name } }, {})
+        -- `#`, `%` and wildcards in a filename must stay literal.
+        vim.api.nvim_cmd({ cmd = "edit", args = { ctx.dir .. "/" .. row.name }, magic = { file = false } }, {})
       end)
     elseif id == "show" or id == "file_diff" or id == "branch_diff" or id == "stash_diff" then
       local opts = { cwd = ctx.dir, mode = "diff" }
@@ -105,7 +117,9 @@ function M.dispatch(id, ctx)
         opts.target = row.oid .. "..HEAD"
       elseif id == "stash_diff" then
         local patch, err = preview(ctx.dir, row)
-        assert(patch, err)
+        if not patch then
+          error(err, 0)
+        end
         opts.mode, opts.stdin = "patch", patch.diff
       else
         opts.mode = row.group == "staged" and "staged" or "diff"
@@ -136,11 +150,12 @@ function M.dispatch(id, ctx)
         end,
       }
     else
-      ctx.apply(id, row, sig and { sig = sig } or nil)
+      ctx.apply(id == "reset" and ctx.mode ~= "soft" and "reset_" .. ctx.mode or id, row, sig and { sig = sig } or nil)
     end
   end
   if m.confirm then
-    return ctx.ask(m.desc, row and vim.fn.strtrans(row.name) or ctx.dir, execute)
+    local title = id == "reset" and ("reset branch (" .. ctx.mode .. ")") or m.desc
+    return ctx.ask(title, row and vim.fn.strtrans(row.name) or ctx.dir, execute)
   end
   execute()
 end
@@ -159,13 +174,8 @@ local function keys(tab)
 end
 
 local function section_rows(snap, group)
-  local rows = snap.rows[group]
-  if #rows ~= 0 then
-    return rows
-  end
-  -- Core paints disabled text using the terminal's dim foreground. Use the
-  -- readable description token instead; a placeholder has no action data.
-  return { { id = "empty-" .. group, label = "No " .. TITLES[group]:lower(), hl = "desc" } }
+  -- An empty section stays empty: a placeholder row would be counted.
+  return snap.rows[group]
 end
 
 local function tabs(ctx, snap)
@@ -190,7 +200,7 @@ local function tabs(ctx, snap)
       preview = {
         position = "right",
         on_preview = function(row, cb)
-          cb(preview(ctx.dir, row.data))
+          cb(preview(ctx.dir, row.data, row.label))
         end,
       },
       on_action = action,
@@ -201,7 +211,7 @@ local function tabs(ctx, snap)
       end,
     }
     for _, section in ipairs(sections) do
-      if ui.features.start and section.rows[1].data then
+      if ui.features.start and section.rows[1] then
         body.start = section.rows[1].id
         break
       end
@@ -248,12 +258,29 @@ function M.open(screen)
     ctx.handle:update(patch)
   end
   ctx.apply = function(id, row, opts)
-    local success, err = pcall(repo.apply, ctx.dir, id, row, opts)
+    local success, out = pcall(repo.apply, ctx.dir, id, row, opts)
     ctx.refresh()
     if not success then
-      return ui.notice(tostring(err), { level = "error", wait = true })
+      -- The confirm that led here is still closing, and focus would fall to the
+      -- editor under Home. Show the notice after it, then take focus back.
+      return vim.schedule(function()
+        ui.notice(tostring(out), {
+          level = "error",
+          wait = true,
+          on_close = function()
+            vim.schedule(function()
+              if ctx.handle and ctx.handle:is_open() and ctx.handle.focus then
+                ctx.handle:focus()
+              end
+            end)
+          end,
+        })
+      end)
     end
-    ui.toast(registry.get("home." .. id).meta.desc .. " · done", { level = "ok" })
+    if id == "stash_new" and type(out) == "string" and out:find("No local changes", 1, true) then
+      return ui.toast("Nothing to stash", { level = "warn" })
+    end
+    ui.toast((registry.get("home." .. id) or registry.get "home.reset").meta.desc .. " · done", { level = "ok" })
   end
   if screen == "palette" then
     return palette.open(ctx, false)
