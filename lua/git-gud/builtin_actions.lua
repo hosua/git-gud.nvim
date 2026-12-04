@@ -10,7 +10,29 @@ function M.register()
     end
   end
 
-  reg("diff.worktree", gg "diff", { desc = "lazydiff: uncommitted vs HEAD" })
+  reg("diff.worktree", gg "diff", { desc = "uncommitted vs HEAD" })
+  -- Both panes operate on the same reviewed selection. Custom patch
+  -- composition and moving changes between commits are separate features.
+  local staging = {}
+  for _, area in ipairs { "main_panel_normal", "secondary" } do
+    for _, name in ipairs {
+      "switch_diff_pane",
+      "toggle_range_select",
+      "edit_file",
+      "stage",
+      "discard",
+      "copy_selected_diff_lines_to_clipboard",
+      "go_to_previous_hunk",
+      "go_to_next_hunk",
+      "go_to_previous_file",
+      "go_to_next_file",
+    } do
+      staging[#staging + 1] = area .. "." .. name
+    end
+  end
+  reg("diff.staging", function(opts)
+    return require("git-gud.diff").open(opts or { mode = "diff" })
+  end, { desc = "review and stage files, hunks or selected lines", parity = staging })
   reg("diff.smart", gg "smart", { desc = "worktree diff, or the menu when clean" })
   reg("diff.raw", gg "raw", { desc = "branch against origin main/master, plain text" })
   reg("diff.pick", gg "pick", {

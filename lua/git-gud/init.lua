@@ -11,8 +11,8 @@ local M = {}
 
 --- @param opts table|nil user overrides, merged over config.defaults
 function M.setup(opts)
-  require("git-gud.deps").assert()
   local cfg = require("git-gud.config").resolve(opts)
+  require("git-gud.deps").assert()
   require("git-gud.keymaps").apply(cfg.keymaps)
 end
 
