@@ -49,10 +49,10 @@ function M.register()
     return require("git-gud").open_commit()
   end, {
     desc = "open commit on the web",
-    tab = "log",
+    tab = { "log", "reflog" },
     key = "o",
-    groups = { "commits" },
-    parity = { "commits.open_commit_in_browser" },
+    groups = { "commits", "reflog" },
+    parity = { "commits.open_commit_in_browser", "reflog.open_commit_in_browser" },
   })
   reg("link.yank_commit", gg "yank_link", {
     desc = "yank the web URL of the commit under the cursor",
@@ -86,10 +86,14 @@ function M.register()
     { "files.commit", "files.commit_changes_without_pre_commit_hook" }
   )
   home("amend", "status", "amend last commit", "A", nil, { "files.amend_last_commit" })
-  home("copy", "log", "copy short hash", "y", commits, { "commits.copy_abbreviated_commit_hash_to_clipboard" })
-  home("checkout", "log", "checkout detached", "c", commits, { "commits.checkout" }, true)
+  local history, both = { "commits", "reflog" }, { "log", "reflog" }
+  home("copy", both, "copy short hash", "y", history, {
+    "commits.copy_abbreviated_commit_hash_to_clipboard",
+    "reflog.copy_abbreviated_commit_hash_to_clipboard",
+  })
+  home("checkout", both, "checkout detached", "c", history, { "commits.checkout", "reflog.checkout" }, true)
   home("revert", "log", "revert commit", "R", commits, { "commits.revert" }, true)
-  home("reset", "log", "reset branch (soft, mixed or hard)", nil, commits, { "commits.reset" }, true)
+  home("reset", both, "reset branch (soft, mixed or hard)", nil, history, { "commits.reset", "reflog.reset" }, true)
   home("show", "log", "review commit diff", nil, commits)
   home(
     "switch",
@@ -109,7 +113,15 @@ function M.register()
     { "local_branches.new_branch", "remote_branches.new_branch" }
   )
   home("rename", "branches", "rename branch", "r", { "local_refs" }, { "local_branches.rename_branch" })
-  home("delete_branch", "branches", "delete merged branch", "d", { "local_refs" }, { "local_branches.delete" }, true)
+  home(
+    "delete_branch",
+    "branches",
+    "delete branch or tag",
+    "d",
+    { "local_refs", "remote_refs", "tags" },
+    { "local_branches.delete", "remote_branches.delete", "tags.delete" },
+    true
+  )
   home(
     "merge",
     "branches",
@@ -134,6 +146,82 @@ function M.register()
   home("stash_pop", "stash", "pop stash", "P", stashes, { "stash.pop" }, true)
   home("stash_drop", "stash", "drop stash", "d", stashes, { "stash.drop" }, true)
   home("stash_diff", "stash", "review stash diff", nil, stashes)
+
+  -- Phase 2b: rebase mode, cherry-pick, conflicts, reflog and undo, tags, remotes.
+  -- Anything that rewrites history confirms first, in danger.
+  local rewrite = "rewrites the commits above it"
+  home("rebase_start", "log", "interactive rebase from here", "i", commits, {
+    "commits.start_interactive_rebase",
+    "commits.pick",
+  })
+  home("reword", "log", "reword commit message", "r", commits, { "commits.reword" }, true)
+  home("squash", "log", "squash into the commit below (" .. rewrite .. ")", "s", commits, { "commits.squash" }, true)
+  home("fixup", "log", "fixup into the commit below (" .. rewrite .. ")", "f", commits, { "commits.fixup" }, true)
+  home("drop", "log", "drop commit (" .. rewrite .. ")", "d", commits, { "commits.drop" }, true)
+  home("stop", "log", "stop at commit to amend it", "e", commits, { "commits.edit_start_interactive_rebase" }, true)
+  home("move_up", "log", "move commit up (newer)", "<A-k>", commits, { "commits.move_commit_up_one" }, true)
+  home("move_down", "log", "move commit down (older)", "<A-j>", commits, { "commits.move_commit_down_one" }, true)
+  home(
+    "fixup_commit",
+    "log",
+    "create fixup commit from staged changes",
+    nil,
+    commits,
+    { "commits.create_fixup_commit" }
+  )
+  home("copy_pick", both, "copy commit (mark for cherry-pick)", "C", history, {
+    "commits.copy_cherry_pick",
+    "reflog.copy_cherry_pick",
+  })
+  home("paste", both, "paste copied commits (cherry-pick)", "V", nil, { "commits.paste_cherry_pick" }, true)
+  home("reset_copied", both, "reset copied commits selection", nil, nil, {
+    "commits.reset_copied_cherry_picked_commits_selection",
+    "reflog.reset_copied_cherry_picked_commits_selection",
+  })
+  home("branch_from", both, "new branch from commit", "n", history, {
+    "commits.create_new_branch_off_of_commit",
+    "reflog.create_new_branch_off_of_commit",
+  })
+  home("tag_commit", "log", "tag commit", "T", commits, { "commits.tag_commit" })
+  home("undo", both, "undo last history move", "z", nil, { "global_keybindings.undo" }, true)
+  home("redo", both, "redo", "Z", nil, { "global_keybindings.redo" }, true)
+
+  home("ours", "status", "keep our version of the file", "o", { "conflicts" }, nil, true)
+  home("theirs", "status", "keep their version of the file", "t", { "conflicts" }, nil, true)
+  home("resolve", "status", "resolve conflicts hunk by hunk", "M", { "conflicts" }, {
+    "files.view_merge_conflict_options",
+    "main_panel_merging.view_merge_conflict_options",
+    "main_panel_merging.pick_hunk",
+    "main_panel_merging.pick_both_hunks",
+    "main_panel_merging.undo",
+    "main_panel_merging.edit_file",
+    "main_panel_merging.return_to_files_panel",
+  })
+  home("operation", "all", "continue, skip or abort the operation in progress", "O", nil, {
+    "global_keybindings.view_merge_rebase_options",
+  })
+  home("op_continue", "all", "continue the operation in progress", nil)
+  home("op_skip", "all", "skip the step of the operation in progress", nil, nil, nil, true)
+  home("op_abort", "all", "abort the operation in progress", nil, nil, nil, true)
+
+  home("new_tag", "branches", "new tag at ref", "n", branches, { "tags.new_tag", "local_branches.new_tag" })
+  home("push_ref", "branches", "push branch or tag", "P", { "local_refs", "tags" }, { "tags.push_tag" })
+  home("upstream", "branches", "upstream options", "u", { "local_refs", "remote_refs" }, {
+    "local_branches.view_upstream_options",
+    "remote_branches.set_as_upstream",
+  })
+  home("push", "status", "push current branch", "P")
+  home("force_push", "status", "force push with lease (overwrites the remote branch)", nil, nil, nil, true)
+  home("pull", "status", "pull (fast-forward only)", "p")
+  home("fetch", "status", "fetch all remotes", "f", nil, { "files.fetch" })
+
+  local remotes = { "remotes" }
+  home("remote_add", "repo", "new remote", "n", nil, { "remotes.new_remote" })
+  home("remote_remove", "repo", "remove remote", "d", remotes, { "remotes.remove" }, true)
+  home("remote_rename", "repo", "rename remote", "r", remotes)
+  home("remote_edit", "repo", "edit remote name or URL", "e", remotes, { "remotes.edit" })
+  home("remote_fetch", "repo", "fetch remote", "f", remotes, { "remotes.fetch" })
+  home("remote_branches", "repo", "show the remote's branches", nil, remotes, { "remotes.view_branches" })
 end
 
 return M
