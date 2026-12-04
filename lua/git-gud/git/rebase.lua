@@ -36,6 +36,13 @@ local function env(dir)
   }
 end
 
+--- Git strips lines that start with the comment character from an edited
+--- message. A byte no message starts with keeps `#123 closes it` intact, and
+--- still lets git strip its own "# This is a combination of..." squash lines
+--- (it writes them with the same character). Every call that may open a
+--- message editor must use it, including continue.
+local COMMENT = "core.commentChar=\1"
+
 local function cleanup(dir)
   if not u.progress(dir) then
     vim.fn.delete(scratch(dir), "rf")
@@ -152,7 +159,17 @@ function M.start(dir, base, entries)
     write(("%s/%d.old"):format(d, i), r.old .. "\n")
     write(("%s/%d.new"):format(d, i), r.new)
   end
-  local args = { "-c", "rebase.autoSquash=false", "-c", "rebase.updateRefs=false", "rebase", "-i", "--no-autostash" }
+  local args = {
+    "-c",
+    COMMENT,
+    "-c",
+    "rebase.autoSquash=false",
+    "-c",
+    "rebase.updateRefs=false",
+    "rebase",
+    "-i",
+    "--no-autostash",
+  }
   args[#args + 1] = base or "--root"
   return outcome(dir, u.sys(dir, env(dir), unpack(args)))
 end
@@ -216,7 +233,12 @@ function M.control(dir, op)
     local left = u.unmerged(dir)
     need(#left == 0, ("Resolve the remaining conflicts first (%d file%s)"):format(#left, #left == 1 and "" or "s"))
   end
-  local res = u.sys(dir, env(dir), p.kind, "--" .. op)
+  local res
+  if vim.uv.fs_stat(scratch(dir) .. "/editor.sh") then
+    res = u.sys(dir, env(dir), "-c", COMMENT, p.kind, "--" .. op)
+  else
+    res = u.sys(dir, env(dir), p.kind, "--" .. op)
+  end
   if op == "abort" then
     need(res.code == 0, u.failure(res))
     cleanup(dir)

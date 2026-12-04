@@ -19,7 +19,7 @@ local function rows(hunks)
 end
 
 local function preview(h)
-  local lines = { "<<<<<<< ours (HEAD side)" }
+  local lines = { "<<<<<<< HEAD side" }
   vim.list_extend(lines, h.ours)
   if h.base then
     lines[#lines + 1] = "||||||| base"
@@ -27,7 +27,7 @@ local function preview(h)
   end
   lines[#lines + 1] = "======="
   vim.list_extend(lines, h.theirs)
-  lines[#lines + 1] = ">>>>>>> theirs (incoming)"
+  lines[#lines + 1] = ">>>>>>> incoming side"
   return lines
 end
 
@@ -44,6 +44,8 @@ function M.open(ctx, row)
   if not loaded then
     return ui.notice(tostring(err), { level = "error", wait = true })
   end
+  -- git's sides swap during a rebase: "ours" is the branch being rebased onto.
+  local rebasing = (require("git-gud.git.util").progress(ctx.dir) or {}).kind == "rebase"
   local handle
   local function render()
     handle:update {
@@ -77,10 +79,11 @@ function M.open(ctx, row)
     id = "git-gud.conflict:" .. path,
     title = ("Resolve · %s · %d left"):format(vim.fn.strtrans(path), #state.hunks),
     columns = 1,
+    esc = ui.features.esc and "close" or nil,
     start = ui.features.start and state.hunks[1] and "hunk-1" or nil,
     keys = {
-      { key = "o", desc = "keep ours", action = "ours", priority = 1 },
-      { key = "t", desc = "keep theirs", action = "theirs", priority = 1 },
+      { key = "o", desc = rebasing and "keep onto side" or "keep ours", action = "ours", priority = 1 },
+      { key = "t", desc = rebasing and "keep your commit" or "keep theirs", action = "theirs", priority = 1 },
       { key = "b", desc = "keep both", action = "both", priority = 2 },
       { key = "u", desc = "undo", action = "undo", priority = 2 },
       { key = "s", desc = "mark resolved", action = "stage", priority = 2 },

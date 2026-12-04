@@ -371,8 +371,10 @@ EXT.upstream_from = function(dir, row)
   verify_ref(dir, row)
   return remote.set_upstream(dir, current_branch(dir), row.name)
 end
-EXT.upstream_reset = function(dir)
-  return remote.reset_to_upstream(dir)
+EXT.upstream_reset = function(dir, row)
+  in_groups(row, "local_refs")
+  verify_ref(dir, row)
+  return remote.reset_to_upstream(dir, row.name)
 end
 local function remote_row(dir, row)
   in_groups(row, "remotes")

@@ -29,46 +29,68 @@ local function is_marker(msg)
   return msg:sub(1, #UNDO) == UNDO and UNDO or msg:sub(1, #REDO) == REDO and REDO or nil
 end
 
---- Group entries into moves. A rebase writes one entry per step and counts as
---- a single move; each other entry is its own move.
---- Returns the net number of undone moves at the top, and the moves.
-local function moves(entries)
-  local out, net, counting = {}, 0, true
+--- Items of the reflog, newest first: a marker (undo or redo written by this
+--- module) or a move. A rebase writes one entry per step and counts as a
+--- single move; each other entry is its own move.
+local function items(entries)
+  local out = {}
   local i = 1
   while i <= #entries do
     local e = entries[i]
     local marker = is_marker(e.msg)
     if marker then
-      if counting then
-        net = net + (marker == UNDO and 1 or -1)
-      end
+      out[#out + 1] = { marker = marker }
       i = i + 1
-    else
-      counting = false
-      if e.msg:match "^rebase" then
-        -- from "rebase (finish)" back to "rebase (start)"
-        local j = i
-        while j <= #entries and not entries[j].msg:match "^rebase %(start%)" do
-          j = j + 1
-        end
-        j = math.min(j, #entries)
-        out[#out + 1] = { newest = e, oldest = entries[j], before = entries[j + 1], kind = "rebase" }
-        i = j + 1
-      else
-        local from = e.msg:match "^checkout: moving from (.+) to "
-        out[#out + 1] = {
-          newest = e,
-          oldest = e,
-          before = entries[i + 1],
-          kind = from and "checkout" or "move",
-          from = from,
-          to = e.msg:match "^checkout: moving from .+ to (.+)$",
-        }
-        i = i + 1
+    elseif e.msg:match "^rebase" then
+      -- from "rebase (finish)" back to "rebase (start)"
+      local j = i
+      while j <= #entries and not entries[j].msg:match "^rebase %(start%)" do
+        j = j + 1
       end
+      j = math.min(j, #entries)
+      out[#out + 1] = { newest = e, oldest = entries[j], before = entries[j + 1], kind = "rebase" }
+      i = j + 1
+    else
+      local from = e.msg:match "^checkout: moving from (.+) to "
+      out[#out + 1] = {
+        newest = e,
+        oldest = e,
+        before = entries[i + 1],
+        kind = from and "checkout" or "move",
+        from = from,
+        to = e.msg:match "^checkout: moving from .+ to (.+)$",
+      }
+      i = i + 1
     end
   end
-  return net, out
+  return out
+end
+
+--- Replay the history oldest to newest: a move pushes onto `done` and clears
+--- `undone`, an undo marker moves the top of `done` to `undone`, a redo marker
+--- moves it back. So undo walks past what is already undone, and redo is only
+--- possible while no new move has happened since the undo.
+local function replay(entries)
+  local list = items(entries)
+  local done, undone = {}, {}
+  for i = #list, 1, -1 do
+    local it = list[i]
+    if it.marker == UNDO then
+      local mv = table.remove(done)
+      if mv then
+        undone[#undone + 1] = mv
+      end
+    elseif it.marker == REDO then
+      local mv = table.remove(undone)
+      if mv then
+        done[#done + 1] = mv
+      end
+    else
+      done[#done + 1] = it
+      undone = {}
+    end
+  end
+  return done, undone
 end
 
 local function branch_exists(dir, name)
@@ -92,12 +114,12 @@ end
 
 --- What undo would do next, or nil.
 function M.next_undo(dir)
-  local net, list = moves(M.entries(dir, 400))
-  local mv = list[net + 1]
+  local done = replay(M.entries(dir, 400))
+  local mv = done[#done]
   if not mv or not mv.before then
     return nil
   end
-  return mv, net
+  return mv
 end
 
 function M.undo(dir)
@@ -106,16 +128,21 @@ function M.undo(dir)
 end
 
 function M.redo(dir)
-  local net, list = moves(M.entries(dir, 400))
-  need(net > 0, "Nothing to redo")
-  local mv = list[net]
+  local _, undone = replay(M.entries(dir, 400))
+  local mv = need(undone[#undone], "Nothing to redo")
   return goto_move(dir, mv, REDO, mv.newest.oid, mv.to)
 end
 
---- A one-line description of what undo or redo would do, for menus.
-function M.describe(dir)
-  local mv, net = M.next_undo(dir)
-  return mv and mv.newest.msg or nil, net
+--- The move undo ("undo") or redo ("redo") would act on, as a line for a
+--- confirmation, or nil when there is none.
+function M.describe(dir, which)
+  if which == "redo" then
+    local _, undone = replay(M.entries(dir, 400))
+    local mv = undone[#undone]
+    return mv and mv.newest.msg or nil
+  end
+  local mv = M.next_undo(dir)
+  return mv and mv.newest.msg or nil
 end
 
 return M

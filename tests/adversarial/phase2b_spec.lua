@@ -728,7 +728,7 @@ describe("remotes, upstream and network commands", function()
     ok(fails(H.apply, work, "upstream_set", grow(work, "local_refs", "topic"), { remote_ref = "origin/nonexistent" }))
     ok(fails(H.apply, work, "upstream_set", grow(work, "local_refs", "topic"), { remote_ref = "--evil" }))
     repo.commit(work, "t2", "t2\n", "unpushed")
-    H.apply(work, "upstream_reset")
+    H.apply(work, "upstream_reset", grow(work, "local_refs", "topic"))
     eq("topic work", git(work, "log", "-1", "--format=%s"))
     H.apply(work, "delete_remote_branch", grow(work, "remote_refs", "origin/topic"))
     eq("", git(origin, "branch", "--list", "topic"))
@@ -744,4 +744,98 @@ describe("remotes, upstream and network commands", function()
       ok(r.url:sub(1, 1) == "/", r.url)
     end
   end)
+end)
+
+describe("review fixes", function()
+  it(
+    "a reword keeps lines that start with #, also after a conflict and continue; squash still strips git's own comments",
+    function()
+      local d = chain()
+      git(d, "commit", "-q", "--allow-empty", "-m", "last")
+      local message = "#7 subject\n\n#123 closes it\n\n  indented\n# real"
+      local rebase = require "git-gud.git.rebase"
+      local plan = rebase.plan(d, crow(d, "c2").oid)
+      plan.entries[1].action, plan.entries[1].message = "reword", message
+      plan.entries[2].action = "drop"
+      plan.entries[3].action = "pick"
+      local out = H.apply(d, "rebase_run", nil, { base = plan.base, entries = plan.entries })
+      eq("conflict", out.stopped)
+      H.apply(d, "theirs", grow(d, "conflicts", "a.txt"))
+      H.apply(d, "op", nil, { op = "continue" })
+      eq(vim.trim(message), git(d, "log", "--format=%B", "-1", "HEAD~2"))
+      H.apply(d, "squash", crow(d, "c4"))
+      ok(
+        not git(d, "log", "-1", "--format=%B", "HEAD~1"):find("This is a combination", 1, true),
+        "git's squash comments are stripped"
+      )
+      ok(git(d, "log", "-1", "--format=%B", "HEAD~1"):find("#123 closes it", 1, true), "the user's # lines stay")
+    end
+  )
+
+  it("branch_from creates a branch at the row, for commits and reflog rows, without moving HEAD", function()
+    local d = linear()
+    local head = git(d, "rev-parse", "HEAD")
+    H.apply(d, "new_branch", crow(d, "c3"), { name = "from-c3" })
+    eq(crow(d, "c3").oid, git(d, "rev-parse", "from-c3"))
+    eq(head, git(d, "rev-parse", "HEAD"))
+    ok(fails(H.apply, d, "new_branch", crow(d, "c3"), { name = "-bad" }))
+    ok(fails(H.apply, d, "new_branch", crow(d, "c3"), { name = "from-c3" }), "an existing name is refused")
+  end)
+
+  it("undo after undo, undo, new commit, undo walks back through history only", function()
+    local d = linear()
+    H.apply(d, "undo")
+    H.apply(d, "undo")
+    repo.commit(d, "new", "n\n", "brand new")
+    H.apply(d, "undo")
+    eq({ "c3", "c2", "first" }, history(d))
+    H.apply(d, "undo")
+    eq({ "c2", "first" }, history(d))
+    H.apply(d, "undo")
+    eq({ "first" }, history(d))
+    -- the undos since the new commit can be redone, the two before it cannot
+    H.apply(d, "redo")
+    eq({ "c2", "first" }, history(d))
+    H.apply(d, "redo")
+    H.apply(d, "redo")
+    eq({ "brand new", "c3", "c2", "first" }, history(d))
+    ok(fails(H.apply, d, "redo"), "nothing before the new commit comes back")
+  end)
+
+  it(
+    "reset to upstream acts on the named branch only: the current one is hard-reset, another has its ref moved",
+    function()
+      local work = repo.with_origin(tmpdir())
+      git(work, "switch", "-qc", "topic")
+      repo.commit(work, "t", "t\n", "topic work")
+      git(work, "push", "-q", "-u", "origin", "topic")
+      local topic_pushed = git(work, "rev-parse", "topic")
+      repo.commit(work, "t2", "t2\n", "unpushed topic")
+      git(work, "switch", "-q", "main")
+      repo.commit(work, "m", "m\n", "unpushed main")
+      local main_tip = git(work, "rev-parse", "main")
+      local remote = require "git-gud.git.remote"
+      local plan = remote.upstream_plan(work, "topic")
+      eq({ "topic", "origin/topic", false, 1 }, { plan.branch, plan.upstream, plan.current, plan.lost })
+      -- row is topic, current is main: only topic moves, no file is touched
+      local files = tree(work)
+      H.apply(work, "upstream_reset", grow(work, "local_refs", "topic"))
+      eq(topic_pushed, git(work, "rev-parse", "topic"))
+      eq(main_tip, git(work, "rev-parse", "main"), "the checked-out branch is untouched")
+      eq(files, tree(work))
+      -- row is the current branch: it is hard-reset, and a dirty tree is refused first
+      git(work, "branch", "--set-upstream-to=origin/topic", "main")
+      write(work .. "/dirty", "d\n")
+      git(work, "add", "dirty")
+      local s0 = state(work)
+      ok(fails(H.apply, work, "upstream_reset", grow(work, "local_refs", "main")))
+      eq(s0, state(work))
+      git(work, "rm", "-qf", "dirty")
+      H.apply(work, "upstream_reset", grow(work, "local_refs", "main"))
+      eq(topic_pushed, git(work, "rev-parse", "main"))
+      ok(fails(H.apply, work, "upstream_reset", { group = "tags", name = "x", ref = "refs/tags/x", oid = main_tip }))
+      local plain = repo.init(tmpdir())
+      ok(fails(H.apply, plain, "upstream_reset", grow(plain, "local_refs", "main")), "no upstream")
+    end
+  )
 end)

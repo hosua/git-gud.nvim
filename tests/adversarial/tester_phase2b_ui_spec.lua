@@ -476,8 +476,19 @@ describe("tester parity sample: tags, upstream and remotes", function()
           return rec.dialog ~= nil
         end)
         local text = table.concat(rec.dialog.lines, " ") .. " " .. tostring(rec.dialog.title)
-        ok(text:find("main", 1, true), "the confirm hard-resets the CURRENT branch (main) but its text names: " .. text)
+        -- Builder fix for finding 4: the action acts on the branch it names (topic, not the checked-out
+        -- main), so the confirm names that branch and the exact upstream ref.
+        ok(
+          text:find("topic", 1, true) and text:find("origin/topic", 1, true),
+          "the confirm names the branch and its upstream: " .. text
+        )
+        local main_tip = git(work, "rev-parse", "main")
         rec.dialog.on_choice "n"
+        eq(main_tip, git(work, "rev-parse", "main"))
+        rec.dialog.on_choice "y"
+        vim.wait(200)
+        eq(main_tip, git(work, "rev-parse", "main"), "main (checked out) is untouched by resetting topic")
+        eq(git(work, "rev-parse", "origin/topic"), git(work, "rev-parse", "topic"))
       end)
     end
   )
