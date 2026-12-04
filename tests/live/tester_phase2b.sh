@@ -250,6 +250,62 @@ for theme in catppuccin ashes one_light; do
     set_theme "$theme"; open_home; smoke_keys 2; sleep 0.5; smoke_keys i; expect_soon 'Rebase plan'; contrast "$theme plan" "Rebase plan"; smoke_keys q; smoke_keys q
 done
 
+scenarioT "T6. conflict screen labels and Esc; branch from a commit with real keys on Log and Reflog"
+git switch -qc clash HEAD~2; printf 'clash\n' >a.txt; git commit -qam "clash edit"; git switch -q main
+git merge clash >/dev/null 2>&1
+open_home; expect_soon 'merge in progress'
+smoke_keys M; expect_soon 'Resolve ·'
+smoke_screen >"$out/t6-conflict-labels.txt"
+check "the conflict legend names the sides plainly" screen_has 'keep .*side|keep your commit|keep ours'
+smoke_keys Escape; sleep 0.8
+check "Esc closed the conflict screen and Home is back" screen_lacks 'Resolve ·'
+home_alive "after Esc on the conflict screen"
+git merge --abort
+smoke_keys 2; expect_soon 'commit 4'; smoke_keys j
+before_head=$(git rev-parse HEAD)
+smoke_keys +; sleep 0.8; smoke_type 'from-log'; smoke_keys Enter; sleep 1.5
+check "Log: branch from-log is at commit 3" test "$(git rev-parse from-log 2>/dev/null)" = "$(git rev-parse HEAD~1)"
+check "Log: HEAD did not move" test "$(git rev-parse HEAD)" = "$before_head"
+smoke_screen >"$out/t6-branch-log.txt"
+check "Log: no raw Lua path or Unknown action on screen" screen_lacks 'Unknown Home action|\.lua:[0-9]+'
+smoke_keys 5; expect_soon 'HEAD reflog'; smoke_keys j; smoke_keys +; sleep 0.8; smoke_type 'from-reflog'; smoke_keys Enter; sleep 1.5
+check "Reflog: branch from-reflog exists" git rev-parse --verify -q from-reflog
+check "Reflog: HEAD did not move" test "$(git rev-parse HEAD)" = "$before_head"
+check "Reflog: no raw Lua path or Unknown action on screen" screen_lacks 'Unknown Home action|\.lua:[0-9]+'
+smoke_keys q; git rebase clash >/dev/null 2>&1
+open_home; expect_soon 'rebase in progress'
+smoke_keys M; expect_soon 'Resolve ·'
+smoke_screen >"$out/t6-rebase-labels.txt"
+check "in a rebase the sides are named for what they are" screen_has 'keep onto side'
+check "in a rebase the user's own commit is named" screen_has 'keep your commit'
+smoke_keys Escape; sleep 0.5
+home_alive "after Esc in the rebase conflict screen"
+git rebase --abort
+
+scenarioT "T7. reset a non-current branch to its upstream: confirm text, ref only, current branch untouched"
+git switch -qc topic; printf 't\n' >t.txt; git add -A; git commit -qm "topic pushed"; git push -q -u origin topic 2>/dev/null
+printf 't2\n' >>t.txt; git commit -qam "topic unpushed one"; printf 't3\n' >>t.txt; git commit -qam "topic unpushed two"
+git switch -q main; printf 'mine\n' >>a.txt; git commit -qam "main unpushed"
+main_tip=$(git rev-parse main); topic_up=$(git rev-parse origin/topic); st=$(git status --porcelain=v2 -b -uall)
+open_home; smoke_keys 3; expect_soon 'Local'
+smoke_keys j; sleep 0.5
+smoke_screen >"$out/t7-rows.txt"
+# select the topic row (the first local row is main or topic, in name order: main, topic)
+smoke_keys u; expect_soon 'Upstream of'
+smoke_screen >"$out/t7-upstream-menu.txt"
+check "the menu entry says this branch, not the current one" screen_has 'reset this branch to its upstream'
+smoke_keys G; smoke_keys Enter; sleep 0.8
+smoke_screen >"$out/t7-confirm.txt"
+check "the confirm names topic, origin/topic and 2 dropped commits" bash -c "grep -q 'topic' '$out/t7-confirm.txt' && grep -q 'origin/topic' '$out/t7-confirm.txt' && grep -Eq 'dropping 2' '$out/t7-confirm.txt'"
+check "the confirm says the ref only moves" screen_has 'ref only'
+smoke_keys n; sleep 0.8
+check "No: topic unchanged" test "$(git rev-parse topic)" != "$topic_up"
+smoke_keys u; expect_soon 'Upstream of'; smoke_keys G; smoke_keys Enter; sleep 0.8; smoke_keys y; sleep 1.5
+check "Yes: topic is at origin/topic" test "$(git rev-parse topic)" = "$topic_up"
+check "main untouched" test "$(git rev-parse main)" = "$main_tip"
+check "still on main, status identical" test "$(git status --porcelain=v2 -b -uall | grep -v branch.ab)" = "$(echo "$st" | grep -v branch.ab)"
+home_alive "after the upstream reset"
+
 check "no leftover tmux server or Lua error" screen_lacks 'E[0-9]+:'
 echo "screens saved in $out"
 if [ -n "${HOME_LIVE_KEEP:-}" ]; then rm -rf "$HOME_LIVE_KEEP"; cp -r "$out" "$HOME_LIVE_KEEP"; fi
