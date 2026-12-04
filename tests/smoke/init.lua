@@ -7,8 +7,13 @@ vim.opt.runtimepath:prepend(root)
 for _, name in ipairs { "plenary.nvim", "popup.nvim" } do
   -- SMOKE_<NAME>_DIR, a sibling checkout, then the clone `make test` keeps in .tests/.
   local env = vim.env["SMOKE_" .. name:gsub("%.nvim$", ""):upper() .. "_DIR"]
-  for _, p in ipairs { env, root .. "/../" .. name, root .. "/.tests/" .. name } do
-    if p and vim.uv.fs_stat(p) then
+  -- (ipairs stops at a nil, so the unset env var must not sit in the list)
+  local candidates = { root .. "/../" .. name, root .. "/.tests/" .. name }
+  if env and env ~= "" then
+    table.insert(candidates, 1, env)
+  end
+  for _, p in ipairs(candidates) do
+    if vim.uv.fs_stat(p) then
       vim.opt.runtimepath:append(p)
       break
     end
