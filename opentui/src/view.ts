@@ -32,7 +32,7 @@ export function rows(
     return [
       single(`Keys (${page + 1}/${pages})`, k.title),
       ...keys.slice(page * pageSize, (page + 1) * pageSize).map((v) => [
-        { t: `${v.key} `, fg: k.key },
+        { t: `${v.label ?? v.key} `, fg: k.key },
         { t: v.desc, fg: k.desc },
       ]),
     ];
@@ -99,6 +99,8 @@ export function rows(
     fit(
       single(
         message ||
+          (s.search.typing ? `/${s.search.text}▏` : "") ||
+          s.note ||
           `${label}  ${f ? s.file + 1 : 0}/${s.files.length} files  ${hunk + 1}/${f?.hunks.length ?? 0} hunks${s.anchor !== null ? "  SELECT" : ""}`,
         k.desc,
       ),
