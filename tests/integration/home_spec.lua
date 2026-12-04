@@ -1,0 +1,127 @@
+local repo = require "gitrepo"
+local git = repo.git
+local function fixture()
+  return repo.init(tmpdir())
+end
+local function backend()
+  return require "git-gud.git.home"
+end
+local function row(dir, section, label)
+  for _, item in ipairs(backend().read(dir).rows[section]) do
+    if not label or item.label == label then
+      return item.data
+    end
+  end
+  error("missing " .. section .. " row: " .. tostring(label))
+end
+
+describe("Home mutations in throwaway repos", function()
+  it("stages and unstages just the literal path on unborn HEAD", function()
+    local d = tmpdir()
+    git(d, "init", "-q", "-b", "main")
+    for _, p in ipairs { ":(glob)*", "other" } do
+      repo.write(d .. "/" .. p, "new\n")
+    end
+    backend().apply(d, "stage", row(d, "untracked", ":(glob)*"))
+    eq(":(glob)*", git(d, "diff", "--cached", "--name-only"))
+    backend().apply(d, "unstage", row(d, "staged"))
+    eq("", git(d, "ls-files"))
+    backend().apply(d, "stage_all")
+    eq(":(glob)*\nother", git(d, "ls-files"))
+  end)
+
+  it("discards unstaged changes only, preserving index and HEAD", function()
+    local d = fixture()
+    repo.write(d .. "/a.txt", "index\n")
+    git(d, "add", ".")
+    repo.write(d .. "/a.txt", "worktree\n")
+    ok(not pcall(backend().apply, d, "discard", row(d, "staged")))
+    backend().apply(d, "discard", row(d, "unstaged"))
+    eq({ "index" }, vim.fn.readfile(d .. "/a.txt"))
+    eq("index", git(d, "show", ":a.txt"))
+    eq("one", git(d, "show", "HEAD:a.txt"))
+  end)
+
+  it("does not delete a formerly untracked file after another process stages it", function()
+    local d = fixture()
+    repo.write(d .. "/new", "precious\n")
+    local old = row(d, "untracked")
+    git(d, "add", "new")
+    ok(not pcall(backend().apply, d, "discard", old))
+    eq({ "precious" }, vim.fn.readfile(d .. "/new"))
+  end)
+
+  it("commits and amends without appending another commit", function()
+    local d = fixture()
+    repo.write(d .. "/a.txt", "two\n")
+    git(d, "add", ".")
+    backend().apply(d, "commit", nil, { message = "second" })
+    eq("two", git(d, "show", "HEAD:a.txt"))
+    backend().apply(d, "commit", nil, { message = "amended", amend = true, skip_hooks = true })
+    eq("amended", git(d, "log", "-1", "--format=%s"))
+    eq("2", git(d, "rev-list", "--count", "HEAD"))
+  end)
+
+  it("creates, renames, switches to and deletes a merged local branch", function()
+    local d = fixture()
+    backend().apply(d, "new_branch", row(d, "local_refs"), { name = "feature" })
+    backend().apply(d, "rename", row(d, "local_refs", "feature"), { name = "renamed" })
+    backend().apply(d, "switch", row(d, "local_refs", "renamed"))
+    eq("renamed", git(d, "branch", "--show-current"))
+    backend().apply(d, "switch", row(d, "local_refs", "main"))
+    backend().apply(d, "delete_branch", row(d, "local_refs", "renamed"))
+    eq("* main", git(d, "branch"))
+    ok(not pcall(backend().apply, d, "new_branch", nil, { name = "--force" }))
+  end)
+
+  it("refuses dirty checkout and reset; checkout of a commit detaches", function()
+    local d = fixture()
+    local first = row(d, "commits")
+    repo.commit(d, "a.txt", "two\n")
+    repo.write(d .. "/a.txt", "mine\n")
+    for _, action in ipairs { "checkout", "reset" } do
+      ok(not pcall(backend().apply, d, action, first))
+    end
+    eq({ "mine" }, vim.fn.readfile(d .. "/a.txt"))
+    git(d, "restore", "--", "a.txt")
+    backend().apply(d, "checkout", first)
+    eq("", git(d, "branch", "--show-current"))
+    eq(first.oid, git(d, "rev-parse", "HEAD"))
+  end)
+
+  it("starts a merge and rebase, reverts a commit, and resets softly", function()
+    local d = fixture()
+    git(d, "switch", "-qc", "topic")
+    repo.commit(d, "topic", "topic\n")
+    git(d, "switch", "main")
+    backend().apply(d, "merge", row(d, "local_refs", "topic"))
+    eq("topic", git(d, "show", "HEAD:topic"))
+    backend().apply(d, "revert", row(d, "commits"))
+    eq(0, vim.fn.filereadable(d .. "/topic"))
+    backend().apply(d, "switch", row(d, "local_refs", "topic"))
+    backend().apply(d, "rebase", row(d, "local_refs", "main"))
+    eq(git(d, "rev-parse", "main"), git(d, "rev-parse", "HEAD"))
+    local commits = backend().read(d).rows.commits
+    backend().apply(d, "reset", commits[2].data)
+    eq(commits[2].data.oid, git(d, "rev-parse", "HEAD"))
+    eq("D\ttopic", git(d, "diff", "--cached", "--name-status"))
+  end)
+
+  it("creates, applies, pops and drops the selected stash, refusing shifted indices", function()
+    local d = fixture()
+    repo.write(d .. "/new", "precious\n")
+    backend().apply(d, "stash_new", nil, { message = "first", untracked = true })
+    local first = row(d, "stashes")
+    eq(0, vim.fn.filereadable(d .. "/new"))
+    backend().apply(d, "stash_apply", first)
+    eq({ "precious" }, vim.fn.readfile(d .. "/new"))
+    repo.write(d .. "/new", "second\n")
+    backend().apply(d, "stash_new", nil, { message = "second", untracked = true })
+    ok(not pcall(backend().apply, d, "stash_drop", first))
+    eq(2, #backend().read(d).rows.stashes)
+    backend().apply(d, "stash_pop", row(d, "stashes"))
+    eq({ "second" }, vim.fn.readfile(d .. "/new"))
+    backend().apply(d, "stash_drop", row(d, "stashes"))
+    eq("", git(d, "stash", "list"))
+  end)
+end)
