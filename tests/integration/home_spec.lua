@@ -16,6 +16,72 @@ local function row(dir, section, label)
 end
 
 describe("Home mutations in throwaway repos", function()
+  it("routes key, context menu and palette through default-No confirmation", function()
+    local d = fixture()
+    local old = vim.fn.getcwd()
+    local saved = package.loaded["opentui.ui"]
+    local tabs, picker, dialog
+    local ui = { features = { tabs = true, search = true, esc = true, start = true } }
+    local handle = {
+      close = function() end,
+      is_open = function()
+        return true
+      end,
+      update = function() end,
+    }
+    function ui.tabs(spec)
+      tabs = spec
+      return handle
+    end
+    function ui.list(spec)
+      picker = spec
+      return handle
+    end
+    function ui.confirm(spec)
+      dialog = spec
+    end
+    function ui.toast() end
+    package.loaded["opentui.ui"] = ui
+    local success, err = pcall(function()
+      vim.cmd.cd(d)
+      repo.write(d .. "/a.txt", "mine\n")
+      require("git-gud.screens.home").open()
+      local body = tabs.tabs[1].spec
+      local event = { row = body.sections[2].rows[1], handle = handle }
+      for _, action in ipairs { "home.discard", "menu", "palette" } do
+        body.on_action(action, event)
+        if action ~= "home.discard" then
+          if action == "palette" then
+            eq(#require("git-gud.actions").list(), #picker.sections[1].rows)
+          end
+          local selected
+          for _, candidate in ipairs(picker.sections[1].rows) do
+            if candidate.id == "home.discard" then
+              selected = candidate
+            end
+          end
+          ok(selected)
+          picker.on_select(selected, event)
+          picker.on_close()
+          ok(vim.wait(1000, function()
+            return dialog ~= nil
+          end))
+        end
+        ok(dialog.danger)
+        eq({ key = "n", label = "cancel", default = true }, dialog.choices[2])
+        dialog.on_choice "n"
+        eq({ "mine" }, vim.fn.readfile(d .. "/a.txt"))
+        dialog = nil
+      end
+      body.on_action("home.discard", event)
+      dialog.on_choice "y"
+      eq({ "one" }, vim.fn.readfile(d .. "/a.txt"))
+    end)
+    vim.cmd.cd(old)
+    package.loaded["opentui.ui"] = saved
+    assert(success, err)
+  end)
+
   it("stages and unstages just the literal path on unborn HEAD", function()
     local d = tmpdir()
     git(d, "init", "-q", "-b", "main")
