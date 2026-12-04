@@ -63,36 +63,43 @@ const snap = () => ({ staged: staged(), unstaged: unstaged(), wt: existsSync(joi
 // ---------------------------------------------------------------- oracle
 // Independent of the app's patch builder: walk the unified diff rows and apply
 // exactly the selected change rows to the "from" side.
-function oracle(rows: string[], hunks: number[], from: string[], chosen: Set<number>, reverse: boolean): string[] {
-  const out: string[] = [];
+function oracle(rows: string[], hunks: number[], fromText: string, chosen: Set<number>, reverse: boolean): string {
+  // A line is {t, noeol}. Lines taken from `from` keep its flag, lines taken
+  // from a diff row use that row's "\\ No newline" marker. Any line that is
+  // not last in the result necessarily ends with a newline.
+  const from = fromText.split("\n");
+  const fromNoEol = from.at(-1) !== "";
+  if (!fromNoEol) from.pop();
+  const out: { t: string; noeol: boolean }[] = [];
   let p = 0; // 0-based position in `from`
+  const fromAt = (i: number) => ({ t: from[i]!, noeol: fromNoEol && i === from.length - 1 });
   hunks.forEach((start, h) => {
     const m = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/.exec(rows[start]!)!;
     const base = Number(m[reverse ? 3 : 1]);
     const count = Number(m[reverse ? 4 : 2] ?? 1);
     const at = count === 0 ? base : base - 1;
-    while (p < at) out.push(from[p++]!);
+    while (p < at) out.push(fromAt(p++));
     for (let n = start + 1; n < (hunks[h + 1] ?? rows.length); n++) {
       const r = rows[n]!;
-      const t = r.slice(1);
+      const line = { t: r.slice(1), noeol: rows[n + 1]?.[0] === "\\" };
       if (r[0] === " ") {
-        out.push(t);
+        out.push(line);
         p++;
       } else if (r[0] === "-") {
         if (!reverse) {
           p++; // present in `from`
-          if (!chosen.has(n)) out.push(t);
-        } else if (chosen.has(n)) out.push(t); // restore
+          if (!chosen.has(n)) out.push(line);
+        } else if (chosen.has(n)) out.push(line); // restore
       } else if (r[0] === "+") {
         if (reverse) {
           p++; // present in `from` (the new side)
-          if (!chosen.has(n)) out.push(t);
-        } else if (chosen.has(n)) out.push(t);
+          if (!chosen.has(n)) out.push(line);
+        } else if (chosen.has(n)) out.push(line);
       }
     }
   });
-  while (p < from.length) out.push(from[p++]!);
-  return out;
+  while (p < from.length) out.push(fromAt(p++));
+  return out.map((l, i) => l.t + (i === out.length - 1 && l.noeol ? "" : "\n")).join("");
 }
 function rng(seed: number) {
   return () => {
@@ -122,7 +129,7 @@ function makePair(r: () => number) {
   if (r() < 0.2) next.push(`tail ${serial++}`);
   return { old, next };
 }
-const text = (l: string[]) => (l.length ? `${l.join("\n")}\n` : "");
+const text = (l: string[], noeol = false) => (l.length ? `${l.join("\n")}${noeol ? "" : "\n"}` : "");
 
 function pickSelection(r: () => number, rowCount: number) {
   const line = Math.floor(r() * rowCount);
@@ -141,7 +148,7 @@ const changedIn = (file: { rows: string[] }, set: Set<number>) =>
   [...set].some((n) => file.rows[n]![0] === "+" || file.rows[n]![0] === "-");
 
 const CASES = 150;
-for (const [name, key, mode, target] of [
+const CONFIGS = [
   ["s: unstaged view", "s", "diff", undefined],
   ["s: HEAD view, clean index", "s", "diff", "HEAD"],
   ["s: worktree mode", "s", "worktree", undefined],
@@ -149,48 +156,54 @@ for (const [name, key, mode, target] of [
   ["x: HEAD view, clean index", "x", "diff", "HEAD"],
   ["u: staged view", "u", "staged", undefined],
   ["u: HEAD view, everything staged", "u", "diff", "HEAD"],
-] as const) {
-  test(`random selections (${name}) change exactly the selected lines`, async () => {
-    const r = rng(name.length * 7919 + key.charCodeAt(0));
-    let applied = 0;
-    for (let c = 0; c < CASES; c++) {
-      reinit();
-      const { old, next } = makePair(r);
-      if (text(old) === text(next)) continue;
-      write("f", text(old));
-      commit(`c${c}`);
-      write("f", text(next));
-      if (key === "u") git("add", "f");
-      const o = opts(mode, target);
-      const s0 = await fresh(o);
-      if (!s0.files.length) continue;
-      const f = s0.files[0]!;
-      const { line, anchor } = pickSelection(r, f.rows.length);
-      const set = chosenRows(f, line, anchor);
-      const before = snap();
-      const ctx = `case ${c} sel ${line}/${anchor}\nOLD ${JSON.stringify(old)}\nNEW ${JSON.stringify(next)}`;
-      if (!changedIn(f, set)) {
-        await expect(mutate(o, sel(s0, line, anchor), key)).rejects.toThrow();
-        expect(snap(), ctx).toEqual(before);
-        continue;
+] as const;
+for (const [name, key, mode, target] of CONFIGS)
+  for (const eol of ["with", "no-EOL"] as const) {
+    test(`random selections (${name}, ${eol}) change exactly the selected lines`, async () => {
+      const r = rng(name.length * 7919 + key.charCodeAt(0) + (eol === "with" ? 0 : 104729));
+      let applied = 0;
+      for (let c = 0; c < CASES; c++) {
+        reinit();
+        const { old, next } = makePair(r);
+        // no-EOL runs: old only, new only or both files lack the final newline
+        const mode3 = eol === "with" ? 0 : 1 + (c % 3);
+        const oldNo = mode3 === 1 || mode3 === 3,
+          newNo = mode3 === 2 || mode3 === 3;
+        if (text(old, oldNo) === text(next, newNo)) continue;
+        write("f", text(old, oldNo));
+        commit(`c${c}`);
+        write("f", text(next, newNo));
+        if (key === "u") git("add", "f");
+        const o = opts(mode, target);
+        const s0 = await fresh(o);
+        if (!s0.files.length) continue;
+        const f = s0.files[0]!;
+        const { line, anchor } = pickSelection(r, f.rows.length);
+        const set = chosenRows(f, line, anchor);
+        const before = snap();
+        const ctx = `case ${c} sel ${line}/${anchor}\nOLD ${JSON.stringify(text(old, oldNo))}\nNEW ${JSON.stringify(text(next, newNo))}`;
+        if (!changedIn(f, set)) {
+          await expect(mutate(o, sel(s0, line, anchor), key)).rejects.toThrow();
+          expect(snap(), ctx).toEqual(before);
+          continue;
+        }
+        const reverse = key === "u" || key === "x";
+        const expected = oracle(f.rows, f.hunks, reverse ? text(next, newNo) : text(old, oldNo), set, reverse);
+        await mutate(o, sel(s0, line, anchor), key);
+        applied++;
+        if (key === "x") {
+          expect(read("f").toString(), ctx).toBe(expected);
+          expect(staged(), ctx).toBe(before.staged); // discard never touches the index
+        } else {
+          expect(index("f").toString(), ctx).toBe(expected);
+          expect(read("f").toString(), ctx).toBe(text(next, newNo)); // staging never touches the worktree
+        }
+        // and the repo is still sane
+        git("fsck", "--no-dangling");
       }
-      const reverse = key === "u" || key === "x";
-      const expected = text(oracle(f.rows, f.hunks, reverse ? next : old, set, reverse));
-      await mutate(o, sel(s0, line, anchor), key);
-      applied++;
-      if (key === "x") {
-        expect(read("f").toString(), ctx).toBe(expected);
-        expect(staged(), ctx).toBe(before.staged); // discard never touches the index
-      } else {
-        expect(index("f").toString(), ctx).toBe(expected);
-        expect(read("f").toString(), ctx).toBe(text(next)); // staging never touches the worktree
-      }
-      // and the repo is still sane
-      git("fsck", "--no-dangling");
-    }
-    expect(applied).toBeGreaterThan(CASES / 3);
-  });
-}
+      expect(applied).toBeGreaterThan(CASES / 3);
+    });
+  }
 
 test("S and files-panel staging take the whole file, hunk or line cursor ignored", async () => {
   const r = rng(5);
