@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { testRender } from "@opentui/react/test-utils";
 import { DEFAULT_THEME } from "opentui-nvim/theme";
 import { act } from "react";
-import { initial } from "../src/model";
+import { bindings, initial } from "../src/model";
 import { parse } from "../src/patch";
 import { Screen } from "../src/Screen";
 
@@ -24,8 +24,34 @@ for (const [name, text, width, message] of [
       await act(async () => {
         await r.renderOnce();
       });
-      expect(r.captureCharFrame()).toMatchSnapshot();
+      expect(r.captureCharFrame().replace(/ +$/gm, "")).toMatchSnapshot();
     } finally {
-      r.renderer.destroy();
+      await act(async () => r.renderer.destroy());
     }
   });
+
+test("every footer entry dispatches its advertised action; an unlisted key does nothing", async () => {
+  const state = initial(parse(patch)),
+    actions: string[] = [];
+  const keys = bindings(state, "diff");
+  const r = await testRender(
+    <Screen state={state} theme={DEFAULT_THEME} mode="diff" label="diff" message="" onKey={(key) => actions.push(key)} />,
+    { width: 600, height: 10 },
+  );
+  try {
+    await act(async () => {
+      await r.renderOnce();
+    });
+    const footer = r.captureCharFrame().trimEnd().split("\n").at(-1)!;
+    const names: Record<string, string> = { up: "ARROW_UP", down: "ARROW_DOWN", tab: "TAB" };
+    const icons: Record<string, string> = { up: "↑", down: "↓", tab: "⇥" };
+    for (const k of keys) {
+      expect(footer).toContain(`${icons[k.key] ?? k.key} ${k.desc}`);
+      await act(async () => r.mockInput.pressKey(names[k.key] ?? k.key));
+    }
+    await act(async () => r.mockInput.pressKey("t"));
+    expect(actions).toEqual(keys.map((k) => k.action));
+  } finally {
+    await act(async () => r.renderer.destroy());
+  }
+});

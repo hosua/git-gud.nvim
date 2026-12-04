@@ -72,7 +72,7 @@ export function bindings(s: State, mode: string, writable = true): Key[] {
         add("s", `stage ${scope}`);
         add("S", "stage file");
       }
-      if (mode === "staged") add("u", `unstage ${scope}`);
+      if (mode === "staged" || mode === "worktree") add("u", `unstage ${scope}`);
       add("x", `${mode === "staged" ? "unstage" : "discard"} ${scope}`);
     }
     if (mode !== "patch") add("e", "edit");

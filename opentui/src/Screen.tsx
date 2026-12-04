@@ -28,7 +28,7 @@ export function Screen(p: {
   });
   return (
     <Window
-      title={p.state.dialog === "confirm" ? "Confirm discard" : "Git diff"}
+      title={p.state.dialog === "confirm" ? (p.mode === "staged" ? "Confirm unstage" : "Confirm discard") : "Git diff"}
       size={{ w, h }}
       theme={p.theme}
       rpc={rpc}
