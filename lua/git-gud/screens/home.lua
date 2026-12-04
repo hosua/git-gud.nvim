@@ -161,7 +161,9 @@ local function section_rows(snap, group)
   if #rows ~= 0 then
     return rows
   end
-  return { { id = "empty-" .. group, label = "No " .. TITLES[group]:lower(), disabled = true } }
+  -- Core paints disabled text using the terminal's dim foreground. Use the
+  -- readable description token instead; a placeholder has no action data.
+  return { { id = "empty-" .. group, label = "No " .. TITLES[group]:lower(), hl = "desc" } }
 end
 
 local function tabs(ctx, snap)

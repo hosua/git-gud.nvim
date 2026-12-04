@@ -1,0 +1,18 @@
+╭────────────────────────────────── Git Home · HEAD (no branch) ───────────────────────────────────╮
+│ 1 Status  2 Log  3 Branches  4 Stash                                                             │
+│──────────────────────────────────────────────────────────────────────────────────────────────────│
+│▾ Staged  (1)                                        │ untracked: new                             │
+│  • No staged                                        │  Loading…                                  │
+│                                                     │                                            │
+│▾ Unstaged  (1)                                      │                                            │
+│  • No unstaged                                      │                                            │
+│                                                     │                                            │
+│▾ Untracked  (1)                                     │                                            │
+│  • new                                              │                                            │
+│                                                     │                                            │
+│▾ Conflicts  (1)                                     │                                            │
+│  • No conflicts                                     │                                            │
+│                                                     │                                            │
+│                                                     │                                            │
+│                                                     │                                            │
+╰────────── ⏎ select  . row actions  : palette  s stage  u unstage  a stage all  q close ──────────╯

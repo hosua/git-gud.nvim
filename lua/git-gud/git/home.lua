@@ -32,7 +32,12 @@ local function status(dir)
 end
 
 local function add(rows, group, name, hint, oid, ref, hl)
-  local id = group .. ":" .. vim.fn.sha256(ref or name)
+  -- The pinned host uses the row id as its preview heading. Keep common
+  -- filenames readable, but never send raw control bytes to a terminal.
+  local escaped = (ref or name):gsub("[^%w%./_ @{}%-]", function(c)
+    return ("%%%02X"):format(c:byte())
+  end)
+  local id = group .. ": " .. escaped
   rows[group][#rows[group] + 1] = {
     id = id,
     label = vim.fn.strtrans(name),
@@ -87,6 +92,7 @@ function M.read(dir)
       dir,
       "log",
       "--max-count=" .. require("git-gud.config").get().log_count,
+      "--no-show-signature",
       "--format=%H%x09%h%x09%ar%x09%an%x09%d%x09%s"
     )
     for line in log:gmatch "[^\n]+" do
@@ -145,6 +151,19 @@ local function file_action(dir, action, row)
           assert(stat and (stat.type == "file" or stat.type == "link"), "Not an untracked file")
           return run(dir, "--literal-pathspecs", "clean", "-f", "--", path)
         else
+          -- `git restore` can recursively remove an untracked directory in
+          -- order to recreate the tracked file that used to occupy its path.
+          local stat = vim.uv.fs_lstat(dir .. "/" .. path)
+          assert(
+            not stat or stat.type == "file" or stat.type == "link",
+            "Refusing to replace a directory or special file"
+          )
+          local parent = vim.fs.dirname(path)
+          while parent and parent ~= "." do
+            stat = vim.uv.fs_lstat(dir .. "/" .. parent)
+            assert(not stat or stat.type == "directory", "Refusing to replace a parent path")
+            parent = vim.fs.dirname(parent)
+          end
           return run(dir, "--literal-pathspecs", "restore", "--worktree", "--", path)
         end
       end
@@ -212,6 +231,8 @@ function M.apply(dir, action, row, opts)
   clean(dir)
   if action == "switch" and row.group == "local_refs" then
     return run(dir, "switch", "--no-overwrite-ignore", "--", row.name)
+  elseif action == "switch" and row.group == "remote_refs" then
+    return run(dir, "switch", "--no-overwrite-ignore", "--track", "--", row.ref)
   elseif action == "switch" or action == "checkout" then
     return run(dir, "switch", "--no-overwrite-ignore", "--detach", row.oid)
   elseif action == "reset" then
