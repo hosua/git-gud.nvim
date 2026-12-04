@@ -1251,3 +1251,141 @@ describe("opening other screens and parity claims", function()
     end
   end)
 end)
+
+describe("reset modes (re-test after the fix round)", function()
+  local function history()
+    local d = fixture()
+    local first = repo.commit(d, "b.txt", "b1\n", "second")
+    repo.commit(d, "b.txt", "b2\n", "third")
+    local target = H.read(d).rows.commits[2].data
+    return d, target, first
+  end
+
+  it("soft: HEAD moves, index and files stay exactly", function()
+    local d, target = history()
+    local idx, files = git(d, "ls-files", "-s"), tree(d)
+    H.apply(d, "reset", target)
+    eq(target.oid, git(d, "rev-parse", "HEAD"))
+    eq(idx, git(d, "ls-files", "-s"))
+    eq(files, tree(d))
+  end)
+
+  it("mixed: HEAD and index move to the target, files stay as they were", function()
+    local d, target = history()
+    local files = tree(d)
+    H.apply(d, "reset_mixed", target)
+    eq(target.oid, git(d, "rev-parse", "HEAD"))
+    eq("", git(d, "diff", "--cached", "--name-only"), "index equals the new HEAD")
+    eq(files, tree(d))
+    eq("M b.txt", git(d, "status", "--porcelain", "--", "b.txt"))
+  end)
+
+  it("hard: HEAD, index and tracked files all equal the target", function()
+    local d, target = history()
+    H.apply(d, "reset_hard", target)
+    eq(target.oid, git(d, "rev-parse", "HEAD"))
+    eq("", git(d, "status", "--porcelain"))
+    eq("b1\n", tree(d)["b.txt"])
+  end)
+
+  it("hard is refused on a dirty tree (tracked, staged, untracked) and with ignored files", function()
+    for _, dirt in ipairs { "tracked", "staged", "untracked", "ignored" } do
+      local d, target = history()
+      if dirt == "tracked" then
+        write(d .. "/a.txt", "mine\n")
+      elseif dirt == "staged" then
+        write(d .. "/a.txt", "mine\n")
+        git(d, "add", "a.txt")
+      elseif dirt == "untracked" then
+        write(d .. "/u", "u\n")
+      else
+        write(d .. "/.git/info/exclude", "b.txt.bak\n")
+        write(d .. "/b.txt.bak", "ignored\n")
+      end
+      local s0 = state(d)
+      ok((fails(H.apply, d, "reset_hard", target)), dirt)
+      eq(s0, state(d), dirt)
+    end
+  end)
+
+  it("hard never overwrites an ignored file that the target commit tracks", function()
+    local d = fixture()
+    repo.commit(d, "gen.log", "tracked\n", "adds gen.log")
+    local target = H.read(d).rows.commits[2].data
+    git(d, "rm", "-q", "--cached", "gen.log")
+    git(d, "commit", "-qm", "untrack")
+    write(d .. "/.git/info/exclude", "gen.log\n")
+    write(d .. "/gen.log", "precious ignored\n")
+    ok((fails(H.apply, d, "reset_hard", H.read(d).rows.commits[3].data)))
+    eq({ "precious ignored" }, vim.fn.readfile(d .. "/gen.log"))
+    ok(target)
+  end)
+
+  it("via the Log row: mode picker offers soft/mixed/hard; each mode confirms (default No); only y runs", function()
+    local d, target = history()
+    local picked = {}
+    with_driver(d, function(rec)
+      for _, mode in ipairs { "soft", "mixed", "hard" } do
+        rec.key("log", "reset", target)
+        local rows = rec.list.sections[1].rows
+        eq(
+          { "soft", "mixed", "hard" },
+          vim.tbl_map(function(r)
+            return r.id
+          end, rows)
+        )
+        local choice = vim.tbl_filter(function(r)
+          return r.id == mode
+        end, rows)[1]
+        rec.list.on_select(choice, { handle = { close = function() end } })
+        rec.list.on_close()
+        vim.wait(300, function()
+          return rec.dialog ~= nil
+        end)
+        ok(rec.dialog and rec.dialog.danger, mode .. " asks in danger")
+        ok(
+          table.concat(rec.dialog.title and { rec.dialog.title } or {}, ""):find(mode, 1, true),
+          "title names the mode: " .. tostring(rec.dialog.title)
+        )
+        eq(
+          "n",
+          vim.tbl_filter(function(c)
+            return c.default
+          end, rec.dialog.choices)[1].key
+        )
+        local before = state(d)
+        for _, a in ipairs { "n", "", "q", "Y" } do
+          rec.dialog.on_choice(a)
+        end
+        eq(before, state(d), mode .. " non-y answers change nothing")
+        picked[#picked + 1] = mode
+        rec.dialog = nil
+      end
+      -- y on mixed only
+      rec.key("log", "reset", target)
+      rec.list.on_select(rec.list.sections[1].rows[2], { handle = { close = function() end } })
+      rec.list.on_close()
+      vim.wait(300, function()
+        return rec.dialog ~= nil
+      end)
+      rec.dialog.on_choice "y"
+      eq(target.oid, git(d, "rev-parse", "HEAD"))
+      eq("M b.txt", git(d, "status", "--porcelain", "--", "b.txt"))
+    end)
+    eq(3, #picked)
+  end)
+
+  it("discard guard: same-size same-mtime same-inode in-place edit is now refused (content hash)", function()
+    local d = fixture()
+    write(d .. "/a.txt", "mine1\n")
+    local r = row(d, "unstaged", "a.txt")
+    local sig = H.fingerprint(d, r)
+    vim.system({ "cp", "-p", d .. "/a.txt", d .. "/ref" }):wait()
+    local f = assert(io.open(d .. "/a.txt", "r+b"))
+    f:write "mine2\n"
+    f:close()
+    vim.system({ "touch", "-r", d .. "/ref", d .. "/a.txt" }):wait()
+    ok((fails(H.apply, d, "discard", r, { sig = sig })), "must refuse")
+    eq({ "mine2" }, vim.fn.readfile(d .. "/a.txt"))
+  end)
+end)
