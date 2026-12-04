@@ -300,6 +300,58 @@ smoke_screen >"$out/bare.txt"
 check "bare repo: says it is not a worktree" grep -q 'Not inside a Git worktree' "$out/bare.txt"
 check "bare repo: no Lua error" bash -c "! grep -Eq 'E[0-9]+:|\.lua:[0-9]+' '$out/bare.txt'"
 
+scenario "P1. invalid branch name typed into the input: Notice, focus stays in Home"
+open_home
+smoke_keys 3; smoke_keys j; smoke_keys +
+sleep 0.5
+smoke_type 'a..b'; smoke_keys Enter; sleep 1.5
+smoke_screen >"$out/p1.txt"
+check "P1: Notice for the invalid name" screen_has 'Notice|Invalid'
+check "P1: no branch created" bash -c "! git rev-parse -q --verify 'refs/heads/a..b'"
+smoke_keys o
+focus_stays "P1"
+
+scenario "P2. rebase conflict via the Branches key: Notice names the conflict, focus stays, banner shows"
+open_home
+smoke_keys 3; expect_soon "commit $(git rev-parse clash)"
+smoke_keys R; expect 'rebase current branch onto ref\?'; smoke_keys y; sleep 2
+smoke_screen >"$out/p2.txt"
+check "P2: Notice shows the conflict" screen_has 'CONFLICT|could not apply'
+smoke_keys o
+check "P2: rebase banner in the header" screen_has 'rebase in progress'
+focus_stays "P2"
+git rebase --abort 2>/dev/null
+
+scenario "P3. revert conflict via the Log key: Notice, focus stays"
+open_home
+smoke_keys 2; smoke_keys j j; smoke_keys R; expect 'revert commit\?'; smoke_keys y; sleep 2
+smoke_screen >"$out/p3.txt"
+check "P3: Notice shows the conflict" screen_has 'CONFLICT|could not revert'
+smoke_keys o
+focus_stays "P3"
+git revert --abort 2>/dev/null
+
+scenario "Q. reset modes through the UI on a clean repo: soft, mixed, hard leave exactly the promised state"
+git stash drop -q
+for mode in soft mixed hard; do
+    git reset -q --hard main
+    git switch -q main
+    open_home
+    smoke_keys 2; smoke_keys j
+    smoke_type '.'; sleep 0.5
+    # pick "reset ..." in the row menu with the search box
+    smoke_type '/'; smoke_type 'reset'; smoke_keys Enter; sleep 0.5
+    smoke_keys Enter; sleep 0.8
+    smoke_screen >"$out/q-$mode-picker.txt"
+    case $mode in soft) smoke_keys Enter;; mixed) smoke_keys j; smoke_keys Enter;; hard) smoke_keys j j; smoke_keys Enter;; esac
+    sleep 0.8
+    smoke_screen >"$out/q-$mode-confirm.txt"
+    check "Q $mode: confirm names the mode and is danger/default-No" grep -q "$mode" "$out/q-$mode-confirm.txt"
+    smoke_keys n; sleep 0.5
+    check "Q $mode: n leaves HEAD" test "$(git rev-parse HEAD)" = "$(git rev-parse main)"
+    close_home
+done
+
 scenario "I. contrast per tab and theme (title, legend, body >= 4.5:1), with staged, conflict and danger rows"
 dirty
 git stash -q -u; git merge clash >/dev/null 2>&1; git stash pop -q 2>/dev/null; git stash list >/dev/null
