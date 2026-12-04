@@ -284,6 +284,17 @@ function M.open(screen)
     end
     ctx.handle:update(patch)
   end
+  -- A dialog or list that was open over Home closes and Neovim may hand focus
+  -- to the editor underneath; Home must keep the keyboard (rule 07, Modal).
+  local function refocus()
+    -- Deferred: the dialog's own close hands focus back after on_close runs.
+    vim.defer_fn(function()
+      if ctx.handle and ctx.handle:is_open() and ctx.handle.focus then
+        ctx.handle:focus()
+      end
+    end, 120)
+  end
+  ctx.refocus = refocus
   ctx.apply = function(id, row, opts, label)
     local success, out = pcall(repo.apply, ctx.dir, id, row, opts)
     ctx.refresh()
@@ -294,13 +305,7 @@ function M.open(screen)
         ui.notice(tostring(out), {
           level = "error",
           wait = true,
-          on_close = function()
-            vim.schedule(function()
-              if ctx.handle and ctx.handle:is_open() and ctx.handle.focus then
-                ctx.handle:focus()
-              end
-            end)
-          end,
+          on_close = refocus,
         })
       end)
     end
@@ -314,11 +319,12 @@ function M.open(screen)
       return vim.schedule(function()
         ui.notice(
           hint .. "\n" .. (out.stopped == "edit" and "" or (out.message or "")),
-          { level = "warn", wait = true }
+          { level = "warn", wait = true, on_close = refocus }
         )
       end)
     end
     if id == "copy_pick" and type(out) == "table" then
+      refocus()
       return ui.toast(
         out.copied and "Copied for cherry-pick: press V on the target branch" or "Removed from the copied commits",
         { level = "ok" }
@@ -326,6 +332,7 @@ function M.open(screen)
     end
     local entry = registry.get("home." .. id)
     ui.toast((label or (entry and entry.meta.desc) or id) .. " · done", { level = "ok" })
+    refocus()
   end
   if screen == "palette" then
     return palette.open(ctx, false)

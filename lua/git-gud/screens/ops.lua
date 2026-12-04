@@ -80,14 +80,15 @@ function HANDLERS.delete_branch(ctx, m, row, proceed)
   if row.group == "remote_refs" then
     return ctx.apply("delete_remote_branch", row, nil, "delete remote branch")
   elseif row.group == "tags" then
-    local rows = { { id = "", label = "local tag", hint = "this repository only" } }
+    local rows = { { id = "@local", label = "local tag", hint = "this repository only" } }
     for _, r in ipairs(remote.list(ctx.dir)) do
       rows[#rows + 1] =
         { id = r.name, label = "on " .. vim.fn.strtrans(r.name), hint = "deletes it from the remote", hl = "danger" }
     end
     return palette.pick("Delete tag " .. vim.fn.strtrans(row.name), rows, function(choice)
-      ctx.ask(m.desc, vim.fn.strtrans(row.name) .. (choice.id ~= "" and (" on " .. choice.id) or ""), function()
-        ctx.apply("delete_tag", row, { remote = choice.id ~= "" and choice.id or nil }, "delete tag")
+      local remote_name = choice.id ~= "@local" and choice.id or nil
+      ctx.ask(m.desc, vim.fn.strtrans(row.name) .. (remote_name and (" on " .. remote_name) or ""), function()
+        ctx.apply("delete_tag", row, { remote = remote_name }, "delete tag")
       end)
     end)
   end
