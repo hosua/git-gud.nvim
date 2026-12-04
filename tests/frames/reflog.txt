@@ -1,0 +1,18 @@
+╭──────────────────────────────────────── Git Home · main ─────────────────────────────────────────╮
+│ 1 Status  2 Log  3 Branches  4 Stash  5 Reflog  6 Repo                                           │
+│──────────────────────────────────────────────────────────────────────────────────────────────────│
+│▾ HEAD reflog  (6)                                      │ eb71d3b reset: moving to HEAD           │
+│  • eb71d3b reset: moving to HEAD                HEAD@{…│  Loading…                               │
+│  • eb71d3b commit: main revision                HEAD@{…│                                         │
+│  • 3543262 checkout: moving from topic to main  HEAD@{…│                                         │
+│  • f93006b commit: topic revision               HEAD@{…│                                         │
+│  • 3543262 checkout: moving from main to topic  HEAD@{…│                                         │
+│  • 3543262 commit (initial): initial revision   HEAD@{…│                                         │
+│                                                        │                                         │
+│                                                        │                                         │
+│                                                        │                                         │
+│                                                        │                                         │
+│                                                        │                                         │
+│                                                        │                                         │
+│                                                        │                                         │
+╰─────────────────── ⏎ select  . row actions  : palette  <C-r> refresh  q close ───────────────────╯

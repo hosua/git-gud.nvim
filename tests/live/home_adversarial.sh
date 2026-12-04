@@ -132,7 +132,7 @@ check "worktree bytes intact" test "$(cat new.txt)" = new
 scenario "C1. deleting the current branch is refused even after y"
 open_home
 smoke_keys 3; smoke_keys j; expect_soon "commit $(git rev-parse main)"
-smoke_keys d; expect 'delete merged branch\?'; smoke_keys y; sleep 1
+smoke_keys d; expect 'delete branch or tag\?'; smoke_keys y; sleep 1
 smoke_screen >"$out/delete-current.txt"
 check "current branch refused with a Notice" screen_has 'Notice'
 check "current branch still exists" git rev-parse --verify -q main
@@ -142,7 +142,7 @@ focus_stays "C1"
 scenario "C2. deleting an unmerged branch is refused even after y"
 open_home
 smoke_keys 3; smoke_keys j j; expect_soon "commit $(git rev-parse topic)"
-smoke_keys d; expect 'delete merged branch\?'; smoke_keys y; sleep 1
+smoke_keys d; expect 'delete branch or tag\?'; smoke_keys y; sleep 1
 smoke_screen >"$out/delete-unmerged.txt"
 check "unmerged branch refused with a Notice naming the problem" screen_has 'not fully merged'
 check "unmerged topic still exists" git rev-parse --verify -q topic

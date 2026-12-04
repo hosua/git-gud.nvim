@@ -1,0 +1,18 @@
+╭─────────────────────────────────── Resolve · fixture · 1 left ───────────────────────────────────╮
+│▾ Conflicts  (1)                                     │ conflict 1 · lines 1-5                     │
+│  • conflict 1 · lines 1-5  ours 1 · theirs 1 lines  │  Loading…                                  │
+│                                                     │                                            │
+│                                                     │                                            │
+│                                                     │                                            │
+│                                                     │                                            │
+│                                                     │                                            │
+│                                                     │                                            │
+│                                                     │                                            │
+│                                                     │                                            │
+│                                                     │                                            │
+│                                                     │                                            │
+│                                                     │                                            │
+│                                                     │                                            │
+│                                                     │                                            │
+│                                                     │                                            │
+╰──── j/k move  o keep ours  t keep theirs  b keep both  u undo  s mark resolved  q/Esc close ─────╯

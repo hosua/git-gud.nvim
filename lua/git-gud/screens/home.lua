@@ -11,6 +11,8 @@ local TABS = {
   { "log", "Log", "show", { "commits" } },
   { "branches", "Branches", "switch", { "local_refs", "remote_refs", "tags" } },
   { "stash", "Stash", "stash_apply", { "stashes" } },
+  { "reflog", "Reflog", "checkout", { "reflog" } },
+  { "repo", "Repo", "remote_branches", { "remotes" } },
 }
 local TITLES = {
   staged = "Staged",
@@ -22,6 +24,8 @@ local TITLES = {
   remote_refs = "Remote",
   tags = "Tags",
   stashes = "Stashes",
+  reflog = "HEAD reflog",
+  remotes = "Remotes",
 }
 
 local RESET_MODES = {
@@ -54,6 +58,10 @@ local function preview(dir, data, label)
     args = { "show", "--stat", "--format=fuller", data.oid }
   elseif g == "stashes" then
     args = { "stash", "show", "-p", "--include-untracked", data.oid }
+  elseif g == "remotes" then
+    args = { "remote", "show", "-n", "--", data.name }
+  elseif g == "reflog" or g == "todo" then
+    args = { "show", "--stat", "--format=fuller", data.oid }
   elseif g == "staged" then
     args = { "diff", "--cached", "--", data.name }
   elseif g == "untracked" then
@@ -77,6 +85,12 @@ end
 function M.dispatch(id, ctx)
   local m = registry.get("home." .. id).meta
   local row = ctx.row
+  if row and row.group == "todo" then
+    return require("opentui.ui").notice(
+      "That is a step of the rebase in progress: continue or abort it (O)",
+      { level = "info" }
+    )
+  end
   if m.groups and not (row and vim.tbl_contains(m.groups, row.group)) then
     local rows, snap = {}, repo.read(ctx.dir)
     for _, group in ipairs(m.groups) do
@@ -128,16 +142,24 @@ function M.dispatch(id, ctx)
       ctx.leave(function()
         require("git-gud.diff").open(opts)
       end)
-    elseif id == "new_branch" or id == "rename" then
+    elseif id == "new_branch" or id == "rename" or id == "branch_from" then
       ui.input {
         title = m.desc,
         prompt = "Branch name",
         on_submit = function(name)
           if name then
-            ctx.apply(id, row, { name = name })
+            ctx.apply(id == "branch_from" and "new_branch" or id, row, { name = name }, m.desc)
           end
         end,
       }
+    elseif id:match "^op_" then
+      ctx.apply("op", nil, { op = id:sub(4) }, m.desc)
+    elseif
+      require("git-gud.screens.ops").run(id, ctx, m, row, function()
+        ctx.apply(id, row, sig and { sig = sig } or nil)
+      end)
+    then
+      return
     elseif id == "stash_new" then
       ui.form {
         title = "New stash",
@@ -153,9 +175,18 @@ function M.dispatch(id, ctx)
       ctx.apply(id == "reset" and ctx.mode ~= "soft" and "reset_" .. ctx.mode or id, row, sig and { sig = sig } or nil)
     end
   end
-  if m.confirm then
+  if m.confirm and not (id == "delete_branch" and row and row.group == "tags") then
     local title = id == "reset" and ("reset branch (" .. ctx.mode .. ")") or m.desc
-    return ctx.ask(title, row and vim.fn.strtrans(row.name) or ctx.dir, execute)
+    local target = row and vim.fn.strtrans(row.name) or ctx.dir
+    if id == "undo" or id == "redo" then
+      -- The move is what the user confirms, not the row under the cursor.
+      local move = require("git-gud.git.reflog").describe(ctx.dir, id)
+      if not move then
+        return execute()
+      end
+      target = vim.fn.strtrans(move)
+    end
+    return ctx.ask(title, target, execute)
   end
   execute()
 end
@@ -165,9 +196,10 @@ local function keys(tab)
     { { key = ".", desc = "row actions", action = "menu" }, { key = ":", desc = "palette", action = "palette" } }
   for _, a in ipairs(registry.list()) do
     local m = a.meta
-    if (m.tab == tab or m.tab == "all") and m.key then
+    if registry.on_tab(m, tab) and m.key then
       -- Confirm centrally: a palette selection has no corresponding core key.
-      out[#out + 1] = { key = m.key, desc = m.desc, action = a.id, danger = m.confirm, confirm = false }
+      out[#out + 1] =
+        { key = m.key, desc = m.desc, action = a.id, danger = m.confirm, confirm = false, priority = m.priority }
     end
   end
   return out
@@ -175,6 +207,10 @@ end
 
 local function section_rows(snap, group)
   -- An empty section stays empty: a placeholder row would be counted.
+  if group == "commits" and #snap.rows.todo > 0 then
+    -- The steps a rebase in progress has left sit above the commits.
+    return vim.list_extend(vim.deepcopy(snap.rows.todo), snap.rows.commits)
+  end
   return snap.rows[group]
 end
 
@@ -257,7 +293,18 @@ function M.open(screen)
     end
     ctx.handle:update(patch)
   end
-  ctx.apply = function(id, row, opts)
+  -- A dialog or list that was open over Home closes and Neovim may hand focus
+  -- to the editor underneath; Home must keep the keyboard (rule 07, Modal).
+  local function refocus()
+    -- Deferred: the dialog's own close hands focus back after on_close runs.
+    vim.defer_fn(function()
+      if ctx.handle and ctx.handle:is_open() and ctx.handle.focus then
+        ctx.handle:focus()
+      end
+    end, 120)
+  end
+  ctx.refocus = refocus
+  ctx.apply = function(id, row, opts, label)
     local success, out = pcall(repo.apply, ctx.dir, id, row, opts)
     ctx.refresh()
     if not success then
@@ -267,20 +314,34 @@ function M.open(screen)
         ui.notice(tostring(out), {
           level = "error",
           wait = true,
-          on_close = function()
-            vim.schedule(function()
-              if ctx.handle and ctx.handle:is_open() and ctx.handle.focus then
-                ctx.handle:focus()
-              end
-            end)
-          end,
+          on_close = refocus,
         })
       end)
     end
     if id == "stash_new" and type(out) == "string" and out:find("No local changes", 1, true) then
       return ui.toast("Nothing to stash", { level = "warn" })
     end
-    ui.toast((registry.get("home." .. id) or registry.get "home.reset").meta.desc .. " · done", { level = "ok" })
+    if type(out) == "table" and out.stopped then
+      local hint = out.stopped == "conflict" and "Resolve the files in Status, then press O to continue"
+        or out.stopped == "edit" and "Amend as needed, then press O to continue"
+        or "Fix it, then press O to continue, skip or abort"
+      return vim.schedule(function()
+        ui.notice(
+          hint .. "\n" .. (out.stopped == "edit" and "" or (out.message or "")),
+          { level = "warn", wait = true, on_close = refocus }
+        )
+      end)
+    end
+    if id == "copy_pick" and type(out) == "table" then
+      refocus()
+      return ui.toast(
+        out.copied and "Copied for cherry-pick: press V on the target branch" or "Removed from the copied commits",
+        { level = "ok" }
+      )
+    end
+    local entry = registry.get("home." .. id)
+    ui.toast((label or (entry and entry.meta.desc) or id) .. " · done", { level = "ok" })
+    refocus()
   end
   if screen == "palette" then
     return palette.open(ctx, false)

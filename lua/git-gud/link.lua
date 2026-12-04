@@ -197,8 +197,8 @@ end
 --- @param cwd string
 --- @param row table|nil
 function M.open_row_commit(cwd, row)
-  if not (row and row.group == "commits" and row.oid) then
-    return ui.error_popup("Select a commit in the Log tab first.", TITLE)
+  if not (row and (row.group == "commits" or row.group == "reflog") and row.oid) then
+    return ui.error_popup("Select a commit in the Log or Reflog tab first.", TITLE)
   end
   M.open_commit_page(cwd, row.oid)
 end

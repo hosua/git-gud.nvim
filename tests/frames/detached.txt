@@ -1,7 +1,7 @@
 ╭────────────────────────────────── Git Home · HEAD (no branch) ───────────────────────────────────╮
-│ 1 Status  2 Log  3 Branches  4 Stash                                                             │
+│ 1 Status  2 Log  3 Branches  4 Stash  5 Reflog  6 Repo                                           │
 │──────────────────────────────────────────────────────────────────────────────────────────────────│
-│▾ Staged  (0)                                        │ untracked: new                             │
+│▾ Staged  (0)                                        │ new                                        │
 │    No items                                         │  Loading…                                  │
 │                                                     │                                            │
 │▾ Unstaged  (0)                                      │                                            │
