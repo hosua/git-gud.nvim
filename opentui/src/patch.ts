@@ -1,0 +1,132 @@
+// Adapted from lazydiff-tui/core-ui's parseDiff: count both sides of a hunk
+// so a source line beginning with --- cannot be mistaken for a file header.
+// Keep the original bytes (including tabs, CR and EOF markers) for git apply.
+export interface FileDiff {
+  path: string;
+  status: string;
+  raw: string;
+  header: string[];
+  rows: string[];
+  hunks: number[];
+  numbers: number[];
+  additions: number;
+  deletions: number;
+}
+const HUNK = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/;
+export function parse(text: string): FileDiff[] {
+  const files: FileDiff[] = [];
+  let file: FileDiff | undefined;
+  let old = 0,
+    next = 0,
+    number = 1;
+  const lines = text.split("\n");
+  if (lines.at(-1) === "") lines.pop();
+  for (const [i, line] of lines.entries()) {
+    const gitHeader = /^diff --(?:git |cc |combined )/.test(line);
+    const plainHeader = line.startsWith("--- ") && lines[i + 1]?.startsWith("+++ ") && old === 0 && next === 0;
+    if (gitHeader || (plainHeader && (!file || file.hunks.length))) {
+      const name = line.replace(/^diff --(?:cc|combined) /, "").replace(/^diff --git a\/(.*?) b\/.*$/, "$1");
+      file = { path: name, status: "M", raw: "", header: [], rows: [], hunks: [], numbers: [], additions: 0, deletions: 0 };
+      files.push(file);
+      old = next = 0;
+    }
+    if (!file) continue;
+    file.raw += `${line}\n`;
+    const m = HUNK.exec(line);
+    if (m) {
+      old = Number(m[2] ?? 1);
+      next = Number(m[4] ?? 1);
+      number = Number(m[3]);
+      file.hunks.push(file.rows.length);
+    }
+    if (file.hunks.length) {
+      file.rows.push(line);
+      file.numbers.push(Math.max(1, number));
+      if (line[0] === "+") file.additions++;
+      if (line[0] === "-") file.deletions++;
+      if (line[0] === " " || line[0] === "-") old--;
+      if (line[0] === " " || line[0] === "+") {
+        next--;
+        number++;
+      }
+    } else {
+      file.header.push(line);
+      if (line.startsWith("--- a/") || line.startsWith("+++ b/")) file.path = line.slice(6).replace(/\t.*$/, "");
+      if (line.startsWith("new file mode") || line === "--- /dev/null") file.status = "A";
+      if (line.startsWith("deleted file mode") || line === "+++ /dev/null") file.status = "D";
+      if (line.startsWith("rename to ")) {
+        file.status = "R";
+        file.path = line.slice(10);
+      }
+      if (line.startsWith("GIT binary patch") || line.startsWith("Binary files")) file.status = "B";
+      if (/^diff --(?:combined|cc) /.test(line)) file.status = "U";
+    }
+  }
+  return files;
+}
+
+// On a forward apply, an unselected removal stays as context and an
+// unselected addition disappears. For git apply -R the roles are reversed.
+export function selection(file: FileDiff, line: number, anchor: number | null, reverse: boolean): string {
+  if (!file.hunks.length) throw Error("No text hunk; select the whole file");
+  const h = file.hunks.findLastIndex((start) => start <= line);
+  const lo = anchor === null ? file.hunks[h]! : Math.min(line, anchor);
+  const hi = anchor === null ? (file.hunks[h + 1] ?? file.rows.length) - 1 : Math.max(line, anchor);
+  let delta = 0,
+    changed = false;
+  const output: string[] = [];
+  for (const [i, start] of file.hunks.entries()) {
+    const end = file.hunks[i + 1] ?? file.rows.length;
+    if (start > hi || end <= lo) continue;
+    const m = HUNK.exec(file.rows[start]!)!;
+    const body: string[] = [];
+    let old = 0,
+      next = 0,
+      keep = false,
+      touched = false;
+    for (let n = start + 1; n < end; n++) {
+      let row = file.rows[n]!;
+      if (row[0] === "\\") {
+        if (keep) body.push(row);
+        continue;
+      }
+      keep = true;
+      if (row[0] === "-" || row[0] === "+") {
+        if (n >= lo && n <= hi) touched = true;
+        else if (row[0] === (reverse ? "+" : "-")) row = ` ${row.slice(1)}`;
+        else keep = false;
+      }
+      if (!keep) continue;
+      if (row[0] !== "+") old++;
+      if (row[0] !== "-") next++;
+      body.push(row);
+    }
+    if (!touched) continue;
+    changed = true;
+    const base = Number(m[reverse ? 3 : 1]);
+    const other = base + delta + ((reverse ? next : old) === 0 ? 1 : 0) - ((reverse ? old : next) === 0 ? 1 : 0);
+    output.push(`@@ -${reverse ? other : base},${old} +${reverse ? base : other},${next} @@`, ...body);
+    delta += reverse ? old - next : next - old;
+  }
+  if (!changed) throw Error("No changed lines selected");
+  if (file.status === "R" || file.header.some((l) => /^(old mode|new mode|copy from)/.test(l)))
+    throw Error("Select the whole file for metadata changes");
+  let header = file.header;
+  // Leaving lines in a partially deleted file (or unstaging some lines of a
+  // newly added file) is a modification, not a deletion/creation.
+  if (
+    anchor !== null &&
+    ((file.status === "D" && !reverse) || (file.status === "A" && reverse)) &&
+    file.rows.some((r, n) => (r.startsWith("-") || r.startsWith("+")) && (n < lo || n > hi))
+  ) {
+    if (
+      !header.includes(`--- a/${file.path}`) &&
+      !header.includes(`+++ b/${file.path}`) &&
+      !header.includes(`--- a/${file.path}\t`) &&
+      !header.includes(`+++ b/${file.path}\t`)
+    )
+      throw Error("Select the whole file for a quoted path");
+    header = [`--- a/${file.path}\t`, `+++ b/${file.path}\t`];
+  }
+  return [...header, ...output, ""].join("\n");
+}
