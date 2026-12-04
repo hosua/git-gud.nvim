@@ -1,5 +1,6 @@
-import { realpathSync } from "node:fs";
+import { openSync, realpathSync } from "node:fs";
 import { isAbsolute, relative, resolve } from "node:path";
+import { ReadStream } from "node:tty";
 import { createCliRenderer } from "@opentui/core";
 import { createRoot, useRenderer } from "@opentui/react";
 import { DEFAULT_THEME, themeFromMessage } from "opentui-nvim/theme";
@@ -130,9 +131,19 @@ function App({ start, quit }: { start: Options; quit: () => void }) {
 }
 export async function main(args: string[]) {
   const opts = parseArgs(args);
-  const renderer = await createCliRenderer({ exitOnCtrlC: true });
+  let stdin: ReadStream | undefined;
+  // As in lazydiff-tui: after consuming a piped patch, use the controlling
+  // terminal for keys. A dash-prefixed target is never treated as a ref.
+  if (opts.mode === "patch" && !opts.target && opts.text === undefined && !process.stdin.isTTY) {
+    opts.text = await Bun.stdin.text();
+    stdin = new ReadStream(openSync("/dev/tty", "r"));
+  }
+  const renderer = await createCliRenderer({ exitOnCtrlC: true, stdin });
   return new Promise<number>((done) => {
-    renderer.once("destroy", () => done(0));
+    renderer.once("destroy", () => {
+      stdin?.destroy();
+      done(0);
+    });
     createRoot(renderer).render(<App start={opts} quit={() => renderer.destroy()} />);
   });
 }

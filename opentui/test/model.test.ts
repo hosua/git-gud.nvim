@@ -2,6 +2,10 @@ import { expect, test } from "bun:test";
 import { bindings, initial, reduce } from "../src/model";
 import { parse } from "../src/patch";
 export const patch = "diff --git a/f b/f\n--- a/f\n+++ b/f\n@@ -1 +1 @@\n-old\n+new\n@@ -19 +19 @@\n-two\n+three\n";
+test("plain unified patch and git-quoted filenames keep their real paths", () => {
+  expect(parse("--- before.txt\tdate\n+++ after.txt\tdate\n@@ -1 +1 @@\n-a\n+b\n")[0]?.path).toBe("after.txt");
+  expect(parse('diff --git "a/a\\tb" "b/a\\tb"\n--- "a/a\\tb"\n+++ "b/a\\tb"\n@@ -1 +1 @@\n-a\n+b\n')[0]?.path).toBe("a\tb");
+});
 test("hunk/file movement and selection", () => {
   const s = initial(parse(patch + patch.replaceAll("/f", "/g")));
   expect(reduce(s, "}").line).toBe(3);

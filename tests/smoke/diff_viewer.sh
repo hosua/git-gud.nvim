@@ -14,11 +14,19 @@ tmp=$(mktemp -d)
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 git init -q "$tmp/repo"
 printf 'fixture line\n' >"$tmp/repo/fixture.txt"
-smoke_start 110 24 "$bin" run "$entry" -- --mode=diff "--cwd=$tmp/repo"
+cat >"$tmp/editor" <<'EDITOR'
+#!/bin/sh
+printf '%s\n' "$@" >"$EDITOR_LOG"
+EDITOR
+chmod +x "$tmp/editor"
+smoke_start 110 24 env EDITOR="$tmp/editor" EDITOR_LOG="$tmp/edit.log" "$bin" run "$entry" -- --mode=diff "--cwd=$tmp/repo"
 trap 'smoke_stop; rm -rf "$tmp"' EXIT
 smoke_expect 'Git diff'
 smoke_expect 'fixture.txt'
 smoke_expect '[+]fixture line'
+smoke_keys e
+grep -Fxq '+1' "$tmp/edit.log"
+grep -Fxq "$tmp/repo/fixture.txt" "$tmp/edit.log"
 smoke_keys x
 smoke_expect 'Default: No'
 smoke_keys Enter

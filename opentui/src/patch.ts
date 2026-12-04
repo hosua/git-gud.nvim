@@ -13,6 +13,15 @@ export interface FileDiff {
   deletions: number;
 }
 const HUNK = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/;
+// Git C-quotes unusual paths even with core.quotepath=false. Raw patch
+// headers stay untouched. Decode the path for display and editor argv only.
+function pathText(field: string) {
+  if (!field.startsWith('"')) return field;
+  const escapes: Record<string, string> = { a: "\x07", b: "\b", t: "\t", n: "\n", v: "\v", f: "\f", r: "\r", '"': '"', "\\": "\\" };
+  return field
+    .slice(1, -1)
+    .replace(/\\([abtnvfr"\\]|[0-7]{3})/g, (_, c: string) => escapes[c] ?? String.fromCharCode(Number.parseInt(c, 8)));
+}
 export function parse(text: string): FileDiff[] {
   const files: FileDiff[] = [];
   let file: FileDiff | undefined;
@@ -25,7 +34,10 @@ export function parse(text: string): FileDiff[] {
     const gitHeader = /^diff --(?:git |cc |combined )/.test(line);
     const plainHeader = line.startsWith("--- ") && lines[i + 1]?.startsWith("+++ ") && old === 0 && next === 0;
     if (gitHeader || (plainHeader && (!file || file.hunks.length))) {
-      const name = line.replace(/^diff --(?:cc|combined) /, "").replace(/^diff --git a\/(.*?) b\/.*$/, "$1");
+      const name = line
+        .replace(/^diff --(?:cc|combined) /, "")
+        .replace(/^diff --git a\/(.+) b\/\1$/, "$1")
+        .replace(/^diff --git a\/(.*?) b\/.*$/, "$1");
       file = { path: name, status: "M", raw: "", header: [], rows: [], hunks: [], numbers: [], additions: 0, deletions: 0 };
       files.push(file);
       old = next = 0;
@@ -51,12 +63,15 @@ export function parse(text: string): FileDiff[] {
       }
     } else {
       file.header.push(line);
-      if (line.startsWith("--- a/") || line.startsWith("+++ b/")) file.path = line.slice(6).replace(/\t.*$/, "");
+      if (line.startsWith("--- ") || line.startsWith("+++ ")) {
+        const path = pathText(line.slice(4).split("\t")[0] ?? "");
+        if (path !== "/dev/null") file.path = path.replace(/^[ab]\//, "");
+      }
       if (line.startsWith("new file mode") || line === "--- /dev/null") file.status = "A";
       if (line.startsWith("deleted file mode") || line === "+++ /dev/null") file.status = "D";
       if (line.startsWith("rename to ")) {
         file.status = "R";
-        file.path = line.slice(10);
+        file.path = pathText(line.slice(10));
       }
       if (line.startsWith("GIT binary patch") || line.startsWith("Binary files")) file.status = "B";
       if (/^diff --(?:combined|cc) /.test(line)) file.status = "U";
@@ -105,7 +120,8 @@ export function selection(file: FileDiff, line: number, anchor: number | null, r
     changed = true;
     const base = Number(m[reverse ? 3 : 1]);
     const other = base + delta + ((reverse ? next : old) === 0 ? 1 : 0) - ((reverse ? old : next) === 0 ? 1 : 0);
-    output.push(`@@ -${reverse ? other : base},${old} +${reverse ? base : other},${next} @@`, ...body);
+    output.push(`@@ -${reverse ? other : base},${old} +${reverse ? base : other},${next} @@`);
+    for (const r of body) output.push(r);
     delta += reverse ? old - next : next - old;
   }
   if (!changed) throw Error("No changed lines selected");
