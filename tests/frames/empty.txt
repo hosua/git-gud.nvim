@@ -1,0 +1,18 @@
+╭─────────────────────────────── Git Home · No commits yet on main ────────────────────────────────╮
+│ 1 Status  2 Log  3 Branches  4 Stash                                                             │
+│──────────────────────────────────────────────────────────────────────────────────────────────────│
+│▾ Staged  (0)                                        │ Preview                                    │
+│    No items                                         │  Nothing selected                          │
+│                                                     │                                            │
+│▾ Unstaged  (0)                                      │                                            │
+│    No items                                         │                                            │
+│                                                     │                                            │
+│▾ Untracked  (0)                                     │                                            │
+│    No items                                         │                                            │
+│                                                     │                                            │
+│▾ Conflicts  (0)                                     │                                            │
+│    No items                                         │                                            │
+│                                                     │                                            │
+│                                                     │                                            │
+│                                                     │                                            │
+╰── ⏎ select  . row actions  : palette  <C-r> refresh  s stage  u unstage  a stage all  q close ───╯

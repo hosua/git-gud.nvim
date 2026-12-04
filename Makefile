@@ -19,7 +19,8 @@ endif
 integration:
 	@tmp=$$(mktemp -d) && \
 	  XDG_DATA_HOME=$$tmp/data XDG_STATE_HOME=$$tmp/state XDG_CACHE_HOME=$$tmp/cache \
-	  nvim --headless -u NONE -l tests/run.lua integration; rc=$$?; rm -rf $$tmp; exit $$rc
+	  nvim --headless -u NONE -l tests/run.lua integration && \
+	  nvim --headless -u NONE -l tests/run.lua adversarial; rc=$$?; rm -rf $$tmp; exit $$rc
 
 smoke:
 	@for t in tests/smoke/*.sh; do [ -e "$$t" ] || continue; echo "== $$t"; bash "$$t" || exit 1; done

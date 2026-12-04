@@ -43,6 +43,15 @@ local ACTIONS = {
   },
 }
 
+for name, desc in pairs { home = "open git home", commit = "commit staged files", palette = "open git command palette" } do
+  ACTIONS[name] = {
+    desc = desc,
+    fn = function()
+      require("git-gud.commands").subcommands[name]()
+    end,
+  }
+end
+
 local BLAME_FILETYPE = "gitsigns-blame"
 local GROUP = "git-gud-blame"
 

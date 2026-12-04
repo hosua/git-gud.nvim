@@ -18,6 +18,9 @@ local DEFAULTS = {
   ["<leader>gp"] = "diff branch against origin main/master (plain text)",
   ["<leader>gL"] = "yank web link to commit under cursor",
   ["<leader>go"] = "open git repo in browser",
+  ["<leader>gs"] = "open git home",
+  ["<leader>gc"] = "commit staged files",
+  ["<leader>g?"] = "open git command palette",
 }
 
 describe("setup", function()

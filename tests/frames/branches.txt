@@ -1,0 +1,18 @@
+╭──────────────────────────────────────── Git Home · main ─────────────────────────────────────────╮
+│ 1 Status  2 Log  3 Branches  4 Stash                                                             │
+│──────────────────────────────────────────────────────────────────────────────────────────────────│
+│▾ Local  (2)                                         │ local_refs: refs/heads/main                │
+│  • main   current ·  2 minutes ago main revision    │  Loading…                                  │
+│  • topic   2 minutes ago topic revision             │                                            │
+│                                                     │                                            │
+│▾ Remote  (0)                                        │                                            │
+│    No items                                         │                                            │
+│                                                     │                                            │
+│▾ Tags  (0)                                          │                                            │
+│    No items                                         │                                            │
+│                                                     │                                            │
+│                                                     │                                            │
+│                                                     │                                            │
+│                                                     │                                            │
+│                                                     │                                            │
+╰──────── ⏎ select  . row actions  : palette  <C-r> refresh  + new branch at ref  q close ─────────╯
