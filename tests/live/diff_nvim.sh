@@ -61,11 +61,14 @@ for theme in catppuccin ashes one_light; do
   smoke_type ' gd'
   sleep 2
   smoke_expect 'Git diff'
-  colors | python3 -I "$root/tests/live/diff_cells.py" "$core" "$rgb" >"$LIVE_TMP/c.txt" && sed "s/^/  [$theme] /" "$LIVE_TMP/c.txt" || { note "colours on $theme"; sed 's/^/        /' "$LIVE_TMP/c.txt"; }
+  # the confirm title: OpenTUITitleDanger is PopupError after the core's contrast guard
+  dg=$(rx "luaeval('string.format(\"#%06x\", vim.api.nvim_get_hl(0, { name = \"OpenTUITitleDanger\", link = false }).fg)')")
+  danger=$(printf '%d,%d,%d' "0x${dg:1:2}" "0x${dg:3:2}" "0x${dg:5:2}")
+  colors | python3 -I "$root/tests/live/diff_cells.py" "$core" "$rgb" --danger "$danger" >"$LIVE_TMP/c.txt" && sed "s/^/  [$theme] /" "$LIVE_TMP/c.txt" || { note "colours on $theme"; sed 's/^/        /' "$LIVE_TMP/c.txt"; }
   smoke_keys x
   sleep 1
   smoke_expect 'Default: No'
-  colors | python3 -I "$root/tests/live/diff_cells.py" "$core" "$rgb" --dialog >"$LIVE_TMP/c2.txt" && sed "s/^/  [$theme, discard dialog] /" "$LIVE_TMP/c2.txt" || { note "discard dialog colours on $theme"; sed 's/^/        /' "$LIVE_TMP/c2.txt"; }
+  colors | python3 -I "$root/tests/live/diff_cells.py" "$core" "$rgb" --dialog --danger "$danger" >"$LIVE_TMP/c2.txt" && sed "s/^/  [$theme, discard dialog] /" "$LIVE_TMP/c2.txt" || { note "discard dialog colours on $theme"; sed 's/^/        /' "$LIVE_TMP/c2.txt"; }
   smoke_keys Escape
   smoke_keys q
   sleep 1
