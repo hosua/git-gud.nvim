@@ -88,10 +88,10 @@ function M.register()
   home(
     "switch",
     "branches",
-    "checkout branch or detach at ref",
+    "checkout branch or tag",
     nil,
     branches,
-    { "local_branches.checkout", "tags.checkout" },
+    { "local_branches.checkout", "remote_branches.checkout", "tags.checkout" },
     true
   )
   home(
