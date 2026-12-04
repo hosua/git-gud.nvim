@@ -38,6 +38,14 @@ function M.get(id)
   return actions[id]
 end
 
+--- Whether an action belongs on a Home tab: `meta.tab` is a tab id, "all" or a list of ids.
+--- @param meta table
+--- @param tab string
+function M.on_tab(meta, tab)
+  local t = meta.tab
+  return t == tab or t == "all" or (type(t) == "table" and vim.tbl_contains(t, tab))
+end
+
 --- @return GitGudAction[] in registration order
 function M.list()
   ensure()

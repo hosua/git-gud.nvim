@@ -39,10 +39,7 @@ function M.open(ctx, only_row)
     local m = action.meta
     if
       not only_row
-      or (
-        (m.tab == ctx.tab or m.tab == "all")
-        and (not m.groups or (ctx.row and vim.tbl_contains(m.groups, ctx.row.group)))
-      )
+      or (actions.on_tab(m, ctx.tab) and (not m.groups or (ctx.row and vim.tbl_contains(m.groups, ctx.row.group))))
     then
       rows[#rows + 1] =
         { id = action.id, label = m.desc or action.id, hint = action.id, hl = m.confirm and "danger" or nil }
