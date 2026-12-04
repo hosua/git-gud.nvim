@@ -1,44 +1,14 @@
 --- Repository snapshots and mutations for Home. All paths are relative to the
 --- repository root; row data never comes from parsing the displayed label.
 local git = require "git-gud.git"
+local reflog = require "git-gud.git.reflog"
+local remote = require "git-gud.git.remote"
+local rebase = require "git-gud.git.rebase"
+local conflict = require "git-gud.git.conflict"
 local M = {}
 
---- Refuse with a plain message. `assert` in Neovim prefixes file:line, which
---- would reach the user's notice.
-local function need(cond, msg)
-  if not cond then
-    error(msg, 0)
-  end
-  return cond
-end
-
---- Git writes CONFLICT lines to stdout and the reason to stderr; show both.
-local function failure(res)
-  local parts = {}
-  for _, text in ipairs { res.stdout or "", res.stderr or "" } do
-    text = vim.trim(text)
-    if text ~= "" then
-      parts[#parts + 1] = text
-    end
-  end
-  if #parts == 0 then
-    return "git command failed"
-  end
-  local lines = vim.split(table.concat(parts, "\n"), "\n", { plain = true })
-  if #lines > 14 then
-    lines = vim.list_slice(lines, 1, 14)
-    lines[#lines + 1] = "…"
-  end
-  return table.concat(lines, "\n")
-end
-
-local function run(dir, ...)
-  local res = git.run(dir, ...)
-  if res.code ~= 0 then
-    error(failure(res), 0)
-  end
-  return res.stdout
-end
+local u = require "git-gud.git.util"
+local need, run = u.need, u.run
 
 -- plenary.job is line-oriented. Only status needs the original bytes, since
 -- spaces, newlines and pathspec magic are all legal in a filename.
@@ -55,7 +25,7 @@ local function status(dir)
     }, { cwd = dir })
     :wait()
   if res.code ~= 0 then
-    error(failure(res), 0)
+    error(u.failure(res), 0)
   end
   local records = vim.split(res.stdout, "\0", { plain = true, trimempty = true })
   local header = table.remove(records, 1)
@@ -109,26 +79,21 @@ local function groups()
     remote_refs = {},
     tags = {},
     stashes = {},
+    reflog = {},
+    remotes = {},
+    todo = {},
   }
 end
 
 function M.read(dir)
   local rows = groups()
   local header = files(dir, rows)
-  for _, state in ipairs {
-    { "MERGE_HEAD", "merge" },
-    { "rebase-merge", "rebase" },
-    { "rebase-apply", "rebase" },
-    { "REVERT_HEAD", "revert" },
-    { "CHERRY_PICK_HEAD", "cherry-pick" },
-  } do
-    local path = git.line(dir, "rev-parse", "--git-path", state[1])
-    if path:sub(1, 1) ~= "/" then
-      path = dir .. "/" .. path
-    end
-    if vim.uv.fs_stat(path) then
-      header = header .. " · " .. state[2] .. " in progress"
-      break
+  local progress = u.progress(dir)
+  if progress then
+    local steps = progress.step and progress.total and (" (%d/%d)"):format(progress.step, progress.total) or ""
+    header = header .. " · " .. progress.kind .. " in progress" .. steps
+    if progress.kind == "rebase" then
+      M.read_todo(dir, progress, rows)
     end
   end
   if git.has_commits(dir) then
@@ -165,12 +130,47 @@ function M.read(dir)
     local ref, oid, msg = line:match "^([^\t]+)\t(%x+)\t(.*)$"
     add(rows, "stashes", ref, msg, oid, ref)
   end
+  if git.has_commits(dir) then
+    for _, e in ipairs(reflog.entries(dir, 100)) do
+      add(rows, "reflog", e.short .. " " .. e.msg, e.sel .. " · " .. e.age, e.oid, e.sel)
+    end
+  end
+  for _, r in ipairs(remote.list(dir)) do
+    add(rows, "remotes", r.name, r.url, nil, r.name)
+  end
+  local copied = {}
+  for _, oid in ipairs(rebase.copied(dir)) do
+    copied[oid] = true
+  end
+  for _, group in ipairs { "commits", "reflog" } do
+    for _, row in ipairs(rows[group]) do
+      if copied[row.data.oid] then
+        row.marked = true
+        row.hint = "copied · " .. row.hint
+      end
+    end
+  end
   return { header = header, rows = rows }
+end
+
+--- Remaining steps of an interactive rebase, shown above the commits.
+function M.read_todo(dir, progress, rows)
+  local text = u.read_file(progress.gitdir .. "/rebase-merge/git-rebase-todo") or ""
+  local n = 0
+  for line in text:gmatch "[^\n]+" do
+    local action, abbr, subject = line:match "^(%a+) (%x+) ?(.*)$"
+    if action and not line:match "^#" then
+      n = n + 1
+      add(rows, "todo", action .. " " .. abbr:sub(1, 7) .. " " .. subject, "todo", abbr, "todo-" .. n, "warn")
+    end
+  end
 end
 
 local function clean(dir)
   local records = status(dir)
   need(#records == 0, "Commit or stash local changes first")
+  local p = u.progress(dir)
+  need(not p, ("A %s is in progress: continue or abort it first"):format(p and p.kind or ""))
 end
 
 --- Identity of a worktree file as the user saw it when confirming a discard:
@@ -210,6 +210,13 @@ local function file_action(dir, action, row, opts)
           error("This file changed after you confirmed; refresh Home and review it again", 0)
         end
         if action == "stage" then
+          if group == "conflicts" then
+            local left = conflict.remaining(dir, path)
+            need(
+              left == 0,
+              ("%d conflict hunk%s left in this file: resolve them first"):format(left, left == 1 and "" or "s")
+            )
+          end
           return run(dir, "--literal-pathspecs", "add", "--", path)
         elseif action == "unstage" then
           if not git.has_commits(dir) then
@@ -250,7 +257,155 @@ local function verify_ref(dir, row)
   )
 end
 
+local function in_groups(row, ...)
+  need(row and vim.tbl_contains({ ... }, row.group), "That action does not apply to the selected row")
+end
+
+local function current_branch(dir)
+  local name = git.line(dir, "symbolic-ref", "--quiet", "--short", "HEAD")
+  need(name ~= "", "Not on a branch")
+  return name
+end
+
+--- History, conflict, tag and remote actions. Every one validates its row
+--- against the repository again: a row is a hint, never an authority.
+local EXT = {}
+
+-- "stop" is the rebase action `edit`: pause at the commit for amending.
+for _, kind in ipairs { "reword", "squash", "fixup", "drop", "stop", "move_up", "move_down" } do
+  EXT[kind] = function(dir, row, opts)
+    in_groups(row, "commits")
+    verify_ref(dir, row)
+    return rebase.simple(dir, kind == "stop" and "edit" or kind, row.oid, opts)
+  end
+end
+EXT.rebase_run = function(dir, _, opts)
+  return rebase.start(dir, opts.base, opts.entries)
+end
+EXT.fixup_commit = function(dir, row)
+  in_groups(row, "commits")
+  verify_ref(dir, row)
+  return rebase.fixup_commit(dir, row.oid)
+end
+EXT.op = function(dir, _, opts)
+  return rebase.control(dir, opts.op)
+end
+EXT.copy_pick = function(dir, row)
+  in_groups(row, "commits", "reflog")
+  verify_ref(dir, row)
+  return { copied = rebase.toggle_copy(dir, row.oid) }
+end
+EXT.paste = function(dir)
+  return rebase.paste(dir)
+end
+EXT.reset_copied = function(dir)
+  rebase.reset_copied(dir)
+  return {}
+end
+EXT.ours = function(dir, row)
+  in_groups(row, "conflicts")
+  return conflict.take(dir, row.name, "ours")
+end
+EXT.theirs = function(dir, row)
+  in_groups(row, "conflicts")
+  return conflict.take(dir, row.name, "theirs")
+end
+EXT.undo = function(dir)
+  return reflog.undo(dir)
+end
+EXT.redo = function(dir)
+  return reflog.redo(dir)
+end
+EXT.tag = function(dir, row, opts)
+  in_groups(row, "commits", "reflog", "local_refs", "remote_refs", "tags")
+  verify_ref(dir, row)
+  return remote.tag(dir, row.oid, opts.name, opts.message)
+end
+EXT.delete_tag = function(dir, row, opts)
+  in_groups(row, "tags")
+  verify_ref(dir, row)
+  return remote.delete_tag(dir, row.name, opts.remote)
+end
+EXT.delete_remote_branch = function(dir, row)
+  in_groups(row, "remote_refs")
+  verify_ref(dir, row)
+  return remote.delete_remote_branch(dir, row.name)
+end
+EXT.push_tag = function(dir, row, opts)
+  in_groups(row, "tags")
+  verify_ref(dir, row)
+  return remote.push_tag(dir, row.name, opts.remote)
+end
+EXT.push = function(dir, row, opts)
+  if row then
+    in_groups(row, "local_refs")
+    verify_ref(dir, row)
+  end
+  return remote.push(dir, row and row.name or current_branch(dir), opts and opts.remote)
+end
+EXT.force_push = function(dir, row)
+  if row then
+    in_groups(row, "local_refs")
+    verify_ref(dir, row)
+  end
+  return remote.force_push(dir, row and row.name or current_branch(dir))
+end
+EXT.pull = function(dir)
+  return remote.pull(dir)
+end
+EXT.fetch = function(dir, _, opts)
+  return remote.fetch(dir, opts and opts.remote)
+end
+EXT.upstream_set = function(dir, row, opts)
+  in_groups(row, "local_refs")
+  verify_ref(dir, row)
+  return remote.set_upstream(dir, row.name, opts.remote_ref)
+end
+EXT.upstream_unset = function(dir, row)
+  in_groups(row, "local_refs")
+  verify_ref(dir, row)
+  return remote.set_upstream(dir, row.name, nil)
+end
+EXT.upstream_from = function(dir, row)
+  in_groups(row, "remote_refs")
+  verify_ref(dir, row)
+  return remote.set_upstream(dir, current_branch(dir), row.name)
+end
+EXT.upstream_reset = function(dir, row)
+  in_groups(row, "local_refs")
+  verify_ref(dir, row)
+  return remote.reset_to_upstream(dir, row.name)
+end
+local function remote_row(dir, row)
+  in_groups(row, "remotes")
+  need(remote.list(dir) and #vim.tbl_filter(function(r)
+    return r.name == row.name
+  end, remote.list(dir)) == 1, "The remote changed; refresh Home")
+end
+EXT.remote_add = function(dir, _, opts)
+  return remote.add(dir, opts.name, opts.url)
+end
+EXT.remote_rename = function(dir, row, opts)
+  remote_row(dir, row)
+  return remote.rename(dir, row.name, opts.name)
+end
+EXT.remote_remove = function(dir, row)
+  remote_row(dir, row)
+  return remote.remove(dir, row.name)
+end
+EXT.remote_url = function(dir, row, opts)
+  remote_row(dir, row)
+  return remote.set_url(dir, row.name, opts.url)
+end
+EXT.remote_fetch = function(dir, row)
+  remote_row(dir, row)
+  return remote.fetch(dir, row.name)
+end
+
 function M.apply(dir, action, row, opts)
+  if EXT[action] then
+    return EXT[action](dir, row, opts or {})
+  end
   opts = opts or {}
   if action == "stage" or action == "unstage" or action == "discard" then
     return file_action(dir, action, row, opts)

@@ -992,7 +992,7 @@ describe("menu and palette", function()
     local d = rich()
     local reg = require "git-gud.actions"
     with_driver(d, function(rec)
-      for _, tab in ipairs { "status", "log", "branches", "stash" } do
+      for _, tab in ipairs { "status", "log", "branches", "stash", "reflog", "repo" } do
         local seen = {}
         for _, k in ipairs(rec.tab(tab).keys) do
           ok(not seen[k.key], tab .. " key " .. k.key .. " bound twice")
@@ -1000,7 +1000,7 @@ describe("menu and palette", function()
           if k.action ~= "menu" and k.action ~= "palette" then
             local a = reg.get(k.action)
             ok(a, k.action)
-            ok(a.meta.tab == tab or a.meta.tab == "all", tab .. ": " .. k.action)
+            ok(reg.on_tab(a.meta, tab), tab .. ": " .. k.action)
             eq(a.meta.confirm, k.danger, "legend danger flag " .. k.action)
           end
         end
@@ -1023,7 +1023,10 @@ describe("menu and palette", function()
       log = { "commits" },
       branches = { "local_refs", "remote_refs", "tags" },
       stash = { "stashes" },
+      reflog = { "reflog" },
+      repo = { "remotes" },
     }
+    git(d, "remote", "add", "origin", d)
     git(d, "update-ref", "refs/remotes/origin/r", "HEAD")
     with_driver(d, function(rec)
       for tab, groups in pairs(tabs) do
@@ -1036,7 +1039,7 @@ describe("menu and palette", function()
           end
           for _, a in ipairs(reg.list()) do
             local m = a.meta
-            local fits = (m.tab == tab or m.tab == "all") and (not m.groups or vim.tbl_contains(m.groups, group))
+            local fits = reg.on_tab(m, tab) and (not m.groups or vim.tbl_contains(m.groups, group))
             eq(fits or nil, offered[a.id], ("%s/%s %s"):format(tab, group, a.id))
           end
         end
@@ -1056,12 +1059,15 @@ describe("menu and palette", function()
         log = { "commits" },
         branches = { "local_refs", "remote_refs", "tags" },
         stash = { "stashes" },
+        reflog = { "reflog" },
+        repo = { "remotes" },
       }
       local bad = {}
       for _, a in ipairs(reg.list()) do
         local m = a.meta
-        if m.tab and m.tab ~= "all" then
+        for _, tab in ipairs(type(m.tab) == "table" and m.tab or (m.tab and m.tab ~= "all") and { m.tab } or {}) do
           local d = rich()
+          git(d, "remote", "add", "origin", d)
           git(d, "update-ref", "refs/remotes/origin/r", "HEAD")
           write(d .. "/a.txt", "stash me\n")
           git(d, "stash", "-q")
@@ -1070,11 +1076,11 @@ describe("menu and palette", function()
           git(d, "add", "u")
           write(d .. "/n", "n\n")
           with_driver(d, function(rec)
-            for _, group in ipairs(m.groups or groups_for[m.tab]) do
+            for _, group in ipairs(m.groups or groups_for[tab]) do
               local ok_row, data = pcall(row, d, group)
               if ok_row then
                 local s0 = state(d)
-                local offered = rec.via("menu", m.tab, a.id:gsub("^home%.", ""), data)
+                local offered = rec.via("menu", tab, (a.id:gsub("^home%.", "")), data)
                 if offered and rec.dialog then
                   for _, answer in ipairs { "n", "", "q" } do
                     rec.dialog.on_choice(answer)

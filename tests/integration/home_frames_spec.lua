@@ -29,13 +29,7 @@ describe("OpenTUI Home frames", function()
       ui.tabs = function(spec)
         wire = ui.wire(require("opentui.pane").normalize("tabs", spec))
       end
-      local function snapshot(names)
-        require("git-gud.screens.home").open()
-        local steps = {}
-        for i, name in ipairs(names) do
-          steps[#steps + 1] = { key = tostring(i) }
-          steps[#steps + 1] = { frame = name }
-        end
+      local function host(names, steps)
         vim.fn.writefile({ vim.json.encode(wire) }, out .. "/spec.json")
         vim.fn.writefile({ vim.json.encode(steps) }, out .. "/keys.json")
         local result = vim
@@ -60,6 +54,48 @@ describe("OpenTUI Home frames", function()
           eq(vim.fn.readfile(golden .. "/" .. file), frame, name)
         end
       end
+      local function snapshot(names)
+        require("git-gud.screens.home").open()
+        local steps = {}
+        for i, name in ipairs(names) do
+          steps[#steps + 1] = { key = tostring(i) }
+          steps[#steps + 1] = { frame = name }
+        end
+        host(names, steps)
+      end
+      --- a list screen opened over Home: capture the spec it hands to ui.list
+      local function screen(name, open)
+        local real_list = ui.list
+        ui.list = function(spec)
+          wire = ui.wire(require("opentui.spec").normalize(spec))
+          return setmetatable({}, {
+            __index = function()
+              return function() end
+            end,
+          })
+        end
+        local success, err = pcall(open)
+        ui.list = real_list
+        assert(success, err)
+        host({ name }, { { frame = name } })
+      end
+      local function find(group, text)
+        for _, row in ipairs(require("git-gud.git.home").read(dir).rows[group]) do
+          if row.label:find(text, 1, true) then
+            return row.data
+          end
+        end
+        error("no row " .. text)
+      end
+      local function ctx_for()
+        return {
+          dir = dir,
+          ask = function() end,
+          apply = function() end,
+          refresh = function() end,
+          leave = function() end,
+        }
+      end
       snapshot { "empty" }
       repo.commit(dir, "fixture", "base\n", "initial revision")
       repo.git(dir, "switch", "-qc", "topic")
@@ -69,12 +105,30 @@ describe("OpenTUI Home frames", function()
       repo.write(dir .. "/fixture", "stashed\n")
       repo.git(dir, "stash", "push", "-m", "a saved change")
       repo.write(dir .. "/new", "added\n")
-      snapshot { "status", "log", "branches", "stash" }
+      repo.git(dir, "remote", "add", "origin", "/srv/example.git")
+      snapshot { "status", "log", "branches", "stash", "reflog", "repo" }
       repo.git(dir, "switch", "--detach", "HEAD")
       snapshot { "detached" }
       repo.git(dir, "switch", "main")
       ok(not pcall(repo.git, dir, "merge", "topic"))
       snapshot { "merge" }
+      screen("conflict-screen", function()
+        require("git-gud.screens.conflict").open(ctx_for(), find("conflicts", "fixture"))
+      end)
+      repo.git(dir, "merge", "--abort")
+      vim.fn.delete(dir .. "/new")
+      local home = require "git-gud.git.home"
+      screen("rebase-plan", function()
+        local plan = require("git-gud.git.rebase").plan(dir, find("commits", "initial revision").oid)
+        plan.entries[2].action = "squash"
+        require("git-gud.screens.rebase").open(ctx_for(), plan)
+      end)
+      home.apply(dir, "stop", find("commits", "initial revision"))
+      snapshot { "rebase-status", "rebase-log" }
+      home.apply(dir, "op", nil, { op = "abort" })
+      home.apply(dir, "drop", find("commits", "initial revision"))
+      snapshot { "rebase-conflict" }
+      home.apply(dir, "op", nil, { op = "abort" })
     end)
     ui.tabs = real_tabs
     vim.cmd.cd(old)
