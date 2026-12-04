@@ -17,6 +17,6 @@ done
 for b in nvim git sh env bash lazydiff ssh uname date sleep cat; do
     if p=$(command -v "${b}"); then ln -sf "${p}" "${d}/bin/${b}"; fi
 done
-bash "${repo}/tests/live/fixture.sh" "${d}"
+bash "${repo}/tests/live/lib/fixture.sh" "${d}"
 cp "${repo}/docs/tapes/init.lua" "${d}/init.lua"
 : >"${d}/opened.log"

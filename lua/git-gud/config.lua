@@ -18,6 +18,7 @@ local M = {}
 --- @field fetch_timeout_ms integer give up on `git fetch origin` after this long
 --- @field base_refs string[] trunk guesses for when origin/HEAD is not set
 M.defaults = {
+  viewer = "opentui",
   keymaps = {
     diff = "<leader>gd",
     pick = "<leader>gD",
@@ -50,6 +51,7 @@ end
 
 --- Fail with the option's full dotted name when a value has the wrong type.
 local function validate(cfg)
+  assert(cfg.viewer == "opentui" or cfg.viewer == "lazydiff", "git-gud: viewer must be opentui or lazydiff")
   vim.validate("git-gud: log_count", cfg.log_count, "number")
   vim.validate("git-gud: fetch_timeout_ms", cfg.fetch_timeout_ms, "number")
   vim.validate("git-gud: base_refs", cfg.base_refs, "table")

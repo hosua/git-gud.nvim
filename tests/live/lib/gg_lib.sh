@@ -4,14 +4,26 @@
 # git-gud.vim, lazydiff.vim, popup.nvim, plenary and gitsigns on the rtp (no
 # user config). The browser is a recorder: $LIVE_OPEN_LOG lists every URL.
 # shellcheck source=SCRIPTDIR/../../../../.claude/skills/nvim-create-and-integrate-plugin/scripts/tmux_smoke.sh
-LIVE_HERE=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")
+# Helpers live in tests/live/lib/ so the runner's tests/live/*.sh glob never executes them.
+LIVE_LIB=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")
+LIVE_HERE=$(dirname "${LIVE_LIB}")
+# The checkout under test, whatever its directory is called (a worktree, git-gud.nvim, git-gud.vim).
+GG_ROOT=$(readlink -f "${LIVE_HERE}/../..")
+export GG_ROOT
 source "${LIVE_SCRIPTS:-${HOME}/.config/nvim/.claude/skills/nvim-create-and-integrate-plugin/scripts}/tmux_smoke.sh"
-LIVE_SUBMODULES=${LIVE_SUBMODULES:-$(readlink -f "${LIVE_HERE}/../../..")}
+# The sibling plugins: the config's submodules, else the folder that holds this checkout.
+if [ -z "${LIVE_SUBMODULES:-}" ]; then
+    if [ -d "${HOME}/dev/hosua/nvim/submodules/popup.nvim" ]; then
+        LIVE_SUBMODULES=${HOME}/dev/hosua/nvim/submodules
+    else
+        LIVE_SUBMODULES=$(dirname "${GG_ROOT}")
+    fi
+fi
 
 gg_setup() {
     GG_TMP=$(mktemp -d)
     mkdir -p "${GG_TMP}"/{data,state,config,cache}
-    "${LIVE_HERE}/fixture.sh" "${GG_TMP}"
+    "${LIVE_LIB}/fixture.sh" "${GG_TMP}"
     GG_PROJ="${GG_TMP}/proj"
     LIVE_OPEN_LOG="${GG_TMP}/opened.log"
     : >"${LIVE_OPEN_LOG}"
@@ -26,7 +38,7 @@ gg_nvim() {
     smoke_start "${w}" "${h}" env \
         XDG_DATA_HOME="${GG_TMP}/data" XDG_STATE_HOME="${GG_TMP}/state" \
         XDG_CONFIG_HOME="${GG_TMP}/config" XDG_CACHE_HOME="${GG_TMP}/cache" \
-        LIVE_SUBMODULES="${LIVE_SUBMODULES}" LIVE_OPEN_LOG="${LIVE_OPEN_LOG}" \
+        LIVE_SUBMODULES="${LIVE_SUBMODULES}" GG_ROOT="${GG_ROOT}" LIVE_OPEN_LOG="${LIVE_OPEN_LOG}" \
         LIVE_NO_LAZYDIFF="${LIVE_NO_LAZYDIFF:-0}" \
         GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com \
         nvim --clean -u "${LIVE_HERE}/init.lua" "$@"
