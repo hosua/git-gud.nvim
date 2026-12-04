@@ -5,14 +5,14 @@
 │  • main   current ·  2 minutes ago main revision    │  Loading…                                  │
 │  • topic   2 minutes ago topic revision             │                                            │
 │                                                     │                                            │
-│▾ Remote  (1)                                        │                                            │
-│  • No remote                                        │                                            │
+│▾ Remote  (0)                                        │                                            │
+│    No items                                         │                                            │
 │                                                     │                                            │
-│▾ Tags  (1)                                          │                                            │
-│  • No tags                                          │                                            │
-│                                                     │                                            │
-│                                                     │                                            │
+│▾ Tags  (0)                                          │                                            │
+│    No items                                         │                                            │
 │                                                     │                                            │
 │                                                     │                                            │
 │                                                     │                                            │
-╰─────── ⏎ select  . row actions  : palette  + new branch at ref  r rename branch  q close ────────╯
+│                                                     │                                            │
+│                                                     │                                            │
+╰──────── ⏎ select  . row actions  : palette  <C-r> refresh  + new branch at ref  q close ─────────╯

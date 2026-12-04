@@ -28,6 +28,12 @@ expect() {
         echo "  FAIL  expected /$1/ on screen (saved $out/fail-$nfail.txt)"
     fi
 }
+# The preview heading is the row's label now (not its internal id), so wait for
+# the preview of the row under the cursor instead.
+expect_soon() {
+    for _ in 1 2 3 4 5 6 7 8; do screen_has "$1" && break; sleep 0.5; done
+    expect "$1"
+}
 check() {
     local name=$1
     shift
@@ -90,7 +96,7 @@ scenario "A. discard: Esc, Enter and n keep the file; y discards only the select
 dirty
 open_home
 smoke_keys j j
-expect 'unstaged: a.txt'
+expect_soon '\+edit1'
 before=$(state)
 for answer in Escape Enter n; do
     smoke_keys D; expect 'discard unstaged changes\?'; smoke_keys "$answer"
@@ -105,7 +111,7 @@ check "no Lua error on screen" screen_lacks 'E[0-9]+:|\.lua:[0-9]+'
 scenario "B. stage, stage all, and unstage through the target picker"
 dirty
 open_home
-smoke_keys j j; expect 'unstaged: a.txt'
+smoke_keys j j; expect_soon '\+edit1'
 smoke_keys s
 check "s stages a.txt" test "$(git diff --cached --name-only | sort | tr '\n' ' ')" = "a.txt b.txt "
 check "s left new.txt untracked" test "$(git ls-files --others --exclude-standard)" = new.txt
@@ -125,7 +131,7 @@ check "worktree bytes intact" test "$(cat new.txt)" = new
 
 scenario "C1. deleting the current branch is refused even after y"
 open_home
-smoke_keys 3; smoke_keys j; expect 'local_refs: refs/heads/main'
+smoke_keys 3; smoke_keys j; expect_soon "commit $(git rev-parse main)"
 smoke_keys d; expect 'delete merged branch\?'; smoke_keys y; sleep 1
 smoke_screen >"$out/delete-current.txt"
 check "current branch refused with a Notice" screen_has 'Notice'
@@ -135,7 +141,7 @@ focus_stays "C1"
 
 scenario "C2. deleting an unmerged branch is refused even after y"
 open_home
-smoke_keys 3; smoke_keys j j; expect 'local_refs: refs/heads/topic'
+smoke_keys 3; smoke_keys j j; expect_soon "commit $(git rev-parse topic)"
 smoke_keys d; expect 'delete merged branch\?'; smoke_keys y; sleep 1
 smoke_screen >"$out/delete-unmerged.txt"
 check "unmerged branch refused with a Notice naming the problem" screen_has 'not fully merged'
@@ -144,7 +150,7 @@ check "unmerged topic still exists" git rev-parse --verify -q topic
 scenario "D1. merge with conflicts: message says why, state is a real merge"
 before=$(state)
 open_home
-smoke_keys 3; expect 'local_refs: refs/heads/clash'
+smoke_keys 3; expect_soon "commit $(git rev-parse clash)"
 smoke_keys m; expect 'merge into current branch\?'; smoke_keys y; sleep 1.5
 smoke_screen >"$out/merge-conflict.txt"
 check "MERGE_HEAD exists" test -f .git/MERGE_HEAD
@@ -161,7 +167,7 @@ git merge clash >/dev/null 2>&1
 open_home
 check "header says merge in progress" screen_has 'merge in progress'
 check "Conflicts section lists a.txt" bash -c "smoke_screen() { tmux -L '$SMOKE_SOCK' capture-pane -p; }; smoke_screen | grep -A2 'Conflicts' | grep -q 'a.txt'"
-smoke_keys 3; smoke_keys j j; expect 'local_refs: refs/heads/topic'
+smoke_keys 3; smoke_keys j j; expect_soon "commit $(git rev-parse topic)"
 smoke_keys m; smoke_keys y; sleep 1
 smoke_screen >"$out/merge-second.txt"
 check "second merge during a merge is refused (topic not merged)" bash -c "! git merge-base --is-ancestor topic HEAD"

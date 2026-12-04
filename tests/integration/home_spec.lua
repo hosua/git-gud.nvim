@@ -237,4 +237,126 @@ describe("Home mutations in throwaway repos", function()
     backend().apply(d, "stash_drop", row(d, "stashes"))
     eq("", git(d, "stash", "list"))
   end)
+  it("resets mixed (index cleared, files kept) and hard (files reset) on a clean tree", function()
+    local d = fixture()
+    repo.commit(d, "b.txt", "b\n", "second")
+    local first = row(d, "commits", nil)
+    local commits = backend().read(d).rows.commits
+    backend().apply(d, "reset_mixed", commits[2].data)
+    eq(commits[2].data.oid, git(d, "rev-parse", "HEAD"))
+    eq("", git(d, "diff", "--cached", "--name-only"))
+    eq("b.txt", git(d, "ls-files", "--others", "--exclude-standard"))
+    eq(0, vim.fn.filereadable(d .. "/b.txt") - 1)
+    git(d, "add", "b.txt")
+    git(d, "commit", "-qm", "again")
+    commits = backend().read(d).rows.commits
+    backend().apply(d, "reset_hard", commits[2].data)
+    eq(commits[2].data.oid, git(d, "rev-parse", "HEAD"))
+    eq(0, vim.fn.filereadable(d .. "/b.txt"))
+    ok(first)
+  end)
+
+  it("refuses every reset mode on a dirty tree and a hard reset over an ignored file", function()
+    local d = fixture()
+    repo.commit(d, "b.txt", "b\n", "second")
+    local target = backend().read(d).rows.commits[2].data
+    repo.write(d .. "/a.txt", "mine\n")
+    for _, action in ipairs { "reset", "reset_mixed", "reset_hard" } do
+      ok(not pcall(backend().apply, d, action, target), action)
+    end
+    eq({ "mine" }, vim.fn.readfile(d .. "/a.txt"))
+    git(d, "restore", "--", "a.txt")
+    repo.write(d .. "/.git/info/exclude", "keep.log\n")
+    repo.write(d .. "/keep.log", "precious\n")
+    ok(not pcall(backend().apply, d, "reset_hard", target))
+    eq({ "precious" }, vim.fn.readfile(d .. "/keep.log"))
+  end)
+
+  it("shows git's own words without a Lua position, and the in-progress banner", function()
+    local d = fixture()
+    git(d, "switch", "-qc", "topic")
+    repo.commit(d, "a.txt", "topic\n", "topic edit")
+    git(d, "switch", "-q", "main")
+    repo.commit(d, "a.txt", "main\n", "main edit")
+    local success, err = pcall(backend().apply, d, "merge", row(d, "local_refs", "topic"))
+    ok(not success)
+    ok(err:find("CONFLICT", 1, true), err)
+    eq(nil, err:find "%.lua:%d+")
+    ok(backend().read(d).header:find("merge in progress", 1, true))
+    local _, refused = pcall(backend().apply, d, "switch", row(d, "local_refs", "topic"))
+    eq(nil, refused:find "%.lua:%d+")
+    git(d, "merge", "--abort")
+    repo.commit(d, "a.txt", "three\n", "three")
+    success = pcall(backend().apply, d, "revert", backend().read(d).rows.commits[2].data)
+    ok(not success)
+    ok(backend().read(d).header:find("revert in progress", 1, true))
+  end)
+
+  it("discard refuses a same-size rewrite even when the mtime is restored", function()
+    local d = fixture()
+    repo.write(d .. "/a.txt", "mine1\n")
+    local r = row(d, "unstaged", "a.txt")
+    local sig = backend().fingerprint(d, r)
+    local before = vim.uv.fs_stat(d .. "/a.txt").mtime
+    local f = assert(io.open(d .. "/a.txt", "r+b"))
+    f:write "mine2\n"
+    f:close()
+    vim.uv.fs_utime(d .. "/a.txt", before.sec, before.sec)
+    ok(not pcall(backend().apply, d, "discard", r, { sig = sig }))
+    eq({ "mine2" }, vim.fn.readfile(d .. "/a.txt"))
+  end)
+  it("defers an error notice past the closing confirm and refocuses Home when it closes", function()
+    local d = fixture()
+    local old, saved = vim.fn.getcwd(), package.loaded["opentui.ui"]
+    local tabs, notice, toasts, focused, dialog = nil, nil, {}, 0, nil
+    local handle = {
+      close = function() end,
+      is_open = function()
+        return true
+      end,
+      update = function() end,
+      focus = function()
+        focused = focused + 1
+      end,
+    }
+    package.loaded["opentui.ui"] = {
+      features = { tabs = true, search = true, esc = true, start = true },
+      tabs = function(spec)
+        tabs = spec
+        return handle
+      end,
+      confirm = function(spec)
+        dialog = spec
+      end,
+      toast = function(msg)
+        toasts[#toasts + 1] = msg
+      end,
+      notice = function(msg, o)
+        notice = { msg = msg, o = o }
+      end,
+    }
+    local success, err = pcall(function()
+      vim.cmd.cd(d)
+      require("git-gud.screens.home").open()
+      tabs.tabs[3].spec.on_action(
+        "home.delete_branch",
+        { row = { data = row(d, "local_refs", "main") }, handle = handle }
+      )
+      dialog.on_choice "y"
+      eq(nil, notice, "the notice must not open inside the confirm's callback")
+    end)
+    ok(vim.wait(500, function()
+      return notice ~= nil
+    end))
+    eq("error", notice.o.level)
+    eq(nil, notice.msg:find "%.lua:%d+")
+    eq(0, focused)
+    notice.o.on_close()
+    ok(vim.wait(500, function()
+      return focused == 1
+    end))
+    vim.cmd.cd(old)
+    package.loaded["opentui.ui"] = saved
+    assert(success, err)
+  end)
 end)

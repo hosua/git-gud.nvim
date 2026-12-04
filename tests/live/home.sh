@@ -49,7 +49,7 @@ smoke_expect 'Initial fixture'
 smoke_keys 3
 smoke_expect 'Local'
 smoke_keys 4
-smoke_expect 'No stashes'
+smoke_expect 'No items'
 smoke_type ':'
 smoke_expect 'Git command palette'
 smoke_keys Escape

@@ -1,18 +1,18 @@
 ╭─────────────────────────────── Git Home · No commits yet on main ────────────────────────────────╮
 │ 1 Status  2 Log  3 Branches  4 Stash                                                             │
 │──────────────────────────────────────────────────────────────────────────────────────────────────│
-│▾ Staged  (1)                                        │ Preview                                    │
-│  • No staged                                        │  Nothing selected                          │
+│▾ Staged  (0)                                        │ Preview                                    │
+│    No items                                         │  Nothing selected                          │
 │                                                     │                                            │
-│▾ Unstaged  (1)                                      │                                            │
-│  • No unstaged                                      │                                            │
+│▾ Unstaged  (0)                                      │                                            │
+│    No items                                         │                                            │
 │                                                     │                                            │
-│▾ Untracked  (1)                                     │                                            │
-│  • No untracked                                     │                                            │
+│▾ Untracked  (0)                                     │                                            │
+│    No items                                         │                                            │
 │                                                     │                                            │
-│▾ Conflicts  (1)                                     │                                            │
-│  • No conflicts                                     │                                            │
+│▾ Conflicts  (0)                                     │                                            │
+│    No items                                         │                                            │
 │                                                     │                                            │
 │                                                     │                                            │
 │                                                     │                                            │
-╰────────── ⏎ select  . row actions  : palette  s stage  u unstage  a stage all  q close ──────────╯
+╰── ⏎ select  . row actions  : palette  <C-r> refresh  s stage  u unstage  a stage all  q close ───╯

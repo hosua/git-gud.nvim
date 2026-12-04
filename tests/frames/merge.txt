@@ -1,11 +1,11 @@
 ╭────────────────────────────── Git Home · main · merge in progress ───────────────────────────────╮
 │ 1 Status  2 Log  3 Branches  4 Stash                                                             │
 │──────────────────────────────────────────────────────────────────────────────────────────────────│
-│▾ Staged  (1)                                        │ untracked: new                             │
-│  • No staged                                        │  Loading…                                  │
+│▾ Staged  (0)                                        │ untracked: new                             │
+│    No items                                         │  Loading…                                  │
 │                                                     │                                            │
-│▾ Unstaged  (1)                                      │                                            │
-│  • No unstaged                                      │                                            │
+│▾ Unstaged  (0)                                      │                                            │
+│    No items                                         │                                            │
 │                                                     │                                            │
 │▾ Untracked  (1)                                     │                                            │
 │  • new                                              │                                            │
@@ -15,4 +15,4 @@
 │                                                     │                                            │
 │                                                     │                                            │
 │                                                     │                                            │
-╰────────── ⏎ select  . row actions  : palette  s stage  u unstage  a stage all  q close ──────────╯
+╰── ⏎ select  . row actions  : palette  <C-r> refresh  s stage  u unstage  a stage all  q close ───╯

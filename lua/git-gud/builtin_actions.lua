@@ -40,14 +40,19 @@ function M.register()
     note = "reverse direction is by typing b..a",
     parity = { "global_keybindings.view_diffing_options" },
   })
-  reg("link.open_commit", gg "open_commit", {
-    desc = "open the commit's web page",
-    note = "works on the cursor/blame commit only until the log/reflog panels exist",
-    parity = {
-      "commits.open_commit_in_browser",
-      "reflog.open_commit_in_browser",
-      "sub_commits.open_commit_in_browser",
-    },
+  -- From Home's Log it opens the selected row's commit; elsewhere it uses the
+  -- commit under the cursor. Reflog and sub-commit panels do not exist yet.
+  reg("link.open_commit", function(ctx)
+    if type(ctx) == "table" and ctx.dir then
+      return require("git-gud.link").open_row_commit(ctx.dir, ctx.row)
+    end
+    return require("git-gud").open_commit()
+  end, {
+    desc = "open commit on the web",
+    tab = "log",
+    key = "o",
+    groups = { "commits" },
+    parity = { "commits.open_commit_in_browser" },
   })
   reg("link.yank_commit", gg "yank_link", {
     desc = "yank the web URL of the commit under the cursor",
@@ -65,11 +70,12 @@ function M.register()
   end
   local files = { "staged", "unstaged", "untracked", "conflicts" }
   local commits, branches, stashes = { "commits" }, { "local_refs", "remote_refs", "tags" }, { "stashes" }
+  home("refresh", "all", "refresh", "<C-r>", nil, { "global_keybindings.refresh", "files.refresh_files" })
   home("stage", "status", "stage", "s", { "unstaged", "untracked", "conflicts" }, { "files.stage" })
   home("unstage", "status", "unstage", "u", { "staged" })
   home("stage_all", "status", "stage all", "a", nil, { "files.stage_all" })
   home("discard", "status", "discard unstaged changes", "D", { "unstaged", "untracked" }, { "files.discard" }, true)
-  home("file_diff", "status", "review file diff", nil, files, { "files.focus_main_view" })
+  home("file_diff", "status", "review file diff", nil, files)
   home("edit", "status", "edit file", "e", files, { "files.edit" })
   home(
     "commit",
@@ -83,8 +89,8 @@ function M.register()
   home("copy", "log", "copy short hash", "y", commits, { "commits.copy_abbreviated_commit_hash_to_clipboard" })
   home("checkout", "log", "checkout detached", "c", commits, { "commits.checkout" }, true)
   home("revert", "log", "revert commit", "R", commits, { "commits.revert" }, true)
-  home("reset", "log", "reset branch (soft; keep files)", nil, commits, { "commits.reset" }, true)
-  home("show", "log", "review commit diff", nil, commits, { "commits.view_files" })
+  home("reset", "log", "reset branch (soft, mixed or hard)", nil, commits, { "commits.reset" }, true)
+  home("show", "log", "review commit diff", nil, commits)
   home(
     "switch",
     "branches",
@@ -128,7 +134,6 @@ function M.register()
   home("stash_pop", "stash", "pop stash", "P", stashes, { "stash.pop" }, true)
   home("stash_drop", "stash", "drop stash", "d", stashes, { "stash.drop" }, true)
   home("stash_diff", "stash", "review stash diff", nil, stashes)
-  home("refresh", "all", "refresh", "<C-r>", nil, { "global_keybindings.refresh", "files.refresh_files" })
 end
 
 return M
