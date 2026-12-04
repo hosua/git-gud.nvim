@@ -4,7 +4,7 @@
 # panel, and :checkhealth git-gud. The origin is a fake github URL, so every
 # `git fetch origin` fails; the failure message is dismissed with Enter.
 set -uo pipefail
-source "$(dirname "$(readlink -f "$0")")/lib.sh"
+source "$(dirname "$(readlink -f "$0")")/lib/gg_lib.sh"
 fail=0
 ok() { "$@" || fail=1; }
 reg() { # reg <file>: dump the unnamed and + registers

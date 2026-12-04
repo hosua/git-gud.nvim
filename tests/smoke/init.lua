@@ -1,11 +1,13 @@
--- Init for the smoke tests: this checkout, plenary.nvim and popup.nvim on the
--- runtimepath, and a lazydiff stand-in that paints what it was asked to show
+-- Init for the smoke tests: this checkout, plenary.nvim and popup.nvim (from
+-- SMOKE_*_DIR, a sibling or .tests/) on the runtimepath, and a lazydiff stand-in that paints what it was asked to show
 -- into a buffer, so the screen proves which diff would have opened. Uses the
 -- real lazydiff.vim when LAZYDIFF_REAL=1 and it is next to this repo.
 local root = vim.fn.fnamemodify(debug.getinfo(1, "S").source:gsub("^@", ""), ":p:h:h:h")
 vim.opt.runtimepath:prepend(root)
 for _, name in ipairs { "plenary.nvim", "popup.nvim" } do
-  for _, p in ipairs { root .. "/../" .. name, vim.env["SMOKE_" .. name:gsub("%.nvim$", ""):upper() .. "_DIR"] } do
+  -- SMOKE_<NAME>_DIR, a sibling checkout, then the clone `make test` keeps in .tests/.
+  local env = vim.env["SMOKE_" .. name:gsub("%.nvim$", ""):upper() .. "_DIR"]
+  for _, p in ipairs { env, root .. "/../" .. name, root .. "/.tests/" .. name } do
     if p and vim.uv.fs_stat(p) then
       vim.opt.runtimepath:append(p)
       break
