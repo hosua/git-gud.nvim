@@ -74,6 +74,11 @@ describe("Home mutations in throwaway repos", function()
         dialog = nil
       end
       body.on_action("home.discard", event)
+      repo.write(d .. "/a.txt", "edited by another process\n")
+      ui.notice = function() end
+      dialog.on_choice "y"
+      eq({ "edited by another process" }, vim.fn.readfile(d .. "/a.txt"))
+      body.on_action("home.discard", event)
       dialog.on_choice "y"
       eq({ "one" }, vim.fn.readfile(d .. "/a.txt"))
     end)
@@ -94,6 +99,20 @@ describe("Home mutations in throwaway repos", function()
     eq("", git(d, "ls-files"))
     backend().apply(d, "stage_all")
     eq(":(glob)*\nother", git(d, "ls-files"))
+  end)
+
+  it("only skips pre-commit checks if the toggle is set", function()
+    local d = fixture()
+    local hook = d .. "/.git/hooks/pre-commit"
+    repo.write(hook, "#!/bin/sh\nexit 1\n")
+    assert(vim.uv.fs_chmod(hook, 493))
+    repo.write(d .. "/a.txt", "staged\n")
+    git(d, "add", "--", "a.txt")
+    local before = git(d, "rev-parse", "HEAD")
+    ok(not pcall(backend().apply, d, "commit", nil, { message = "blocked" }))
+    eq(before, git(d, "rev-parse", "HEAD"))
+    backend().apply(d, "commit", nil, { message = "explicit skip", skip_hooks = true })
+    eq("explicit skip", git(d, "log", "-1", "--format=%s"))
   end)
 
   it("discards unstaged changes only, preserving index and HEAD", function()
