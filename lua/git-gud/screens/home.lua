@@ -1,0 +1,307 @@
+--- Home owns one repository-scoped context. Keys, row selection and menus
+--- all reach the same dispatch path, including its confirmation boundary.
+local git = require "git-gud.git"
+local repo = require "git-gud.git.home"
+local registry = require "git-gud.actions"
+local palette = require "git-gud.screens.palette"
+local M = {}
+
+local TABS = {
+  { "status", "Status", "file_diff", { "staged", "unstaged", "untracked", "conflicts" } },
+  { "log", "Log", "show", { "commits" } },
+  { "branches", "Branches", "switch", { "local_refs", "remote_refs", "tags" } },
+  { "stash", "Stash", "stash_apply", { "stashes" } },
+}
+local TITLES = {
+  staged = "Staged",
+  unstaged = "Unstaged",
+  untracked = "Untracked",
+  conflicts = "Conflicts",
+  commits = "Commits",
+  local_refs = "Local",
+  remote_refs = "Remote",
+  tags = "Tags",
+  stashes = "Stashes",
+}
+
+local RESET_MODES = {
+  { id = "soft", label = "soft", hint = "move HEAD only; index and files stay" },
+  { id = "mixed", label = "mixed", hint = "move HEAD and clear the index; files stay" },
+  { id = "hard", label = "hard", hint = "move HEAD and reset files: uncommitted work is lost", hl = "danger" },
+}
+
+local function ask(title, target, proceed)
+  require("opentui.ui").confirm {
+    title = title,
+    danger = true,
+    lines = { title .. "?", target },
+    choices = { { key = "y", label = "proceed" }, { key = "n", label = "cancel", default = true } },
+    on_choice = function(key)
+      if key == "y" then
+        proceed()
+      end
+    end,
+  }
+end
+
+local function preview(dir, data, label)
+  if not data then
+    return nil, "Nothing selected"
+  end
+  local g = data.group
+  local args
+  if g == "commits" then
+    args = { "show", "--stat", "--format=fuller", data.oid }
+  elseif g == "stashes" then
+    args = { "stash", "show", "-p", "--include-untracked", data.oid }
+  elseif g == "staged" then
+    args = { "diff", "--cached", "--", data.name }
+  elseif g == "untracked" then
+    local stat = vim.uv.fs_lstat(dir .. "/" .. data.name)
+    if not stat or not (stat.type == "file" or stat.type == "link") then
+      return nil, "Not a regular file"
+    end
+    args = { "diff", "--no-index", "--", "/dev/null", data.name }
+  elseif g == "unstaged" or g == "conflicts" then
+    args = { "diff", "--", data.name }
+  else
+    args = { "show", "--stat", "-1", data.oid }
+  end
+  local res = git.run(dir, "--literal-pathspecs", "--no-pager", unpack(args))
+  if res.code ~= 0 and not (g == "untracked" and res.code == 1) then
+    return nil, res.stderr
+  end
+  return { diff = res.stdout, title = label }
+end
+
+function M.dispatch(id, ctx)
+  local m = registry.get("home." .. id).meta
+  local row = ctx.row
+  if m.groups and not (row and vim.tbl_contains(m.groups, row.group)) then
+    local rows, snap = {}, repo.read(ctx.dir)
+    for _, group in ipairs(m.groups) do
+      vim.list_extend(rows, snap.rows[group])
+    end
+    return palette.pick("Select target · " .. m.desc, rows, function(target)
+      M.dispatch(id, vim.tbl_extend("force", ctx, { row = target.data }))
+    end)
+  end
+  local ui = require "opentui.ui"
+  if id == "reset" and not ctx.mode then
+    return palette.pick("Reset to " .. vim.fn.strtrans(row.name) .. " · mode", RESET_MODES, function(choice)
+      M.dispatch(id, vim.tbl_extend("force", ctx, { mode = choice.id }))
+    end)
+  end
+  -- Pin what the user is shown: the confirmed discard must hit that very file.
+  local sig = id == "discard" and row and repo.fingerprint(ctx.dir, row) or nil
+  local function execute()
+    if id == "commit" or id == "amend" then
+      require("git-gud.screens.commit").open(ctx, id == "amend")
+    elseif id == "refresh" then
+      ctx.refresh()
+    elseif id == "copy" then
+      local hash = git.line(ctx.dir, "rev-parse", "--short", row.oid)
+      vim.fn.setreg('"', hash)
+      vim.fn.setreg("+", hash)
+      ui.toast("Copied " .. hash, { level = "ok" })
+    elseif id == "edit" then
+      ctx.leave(function()
+        -- `#`, `%` and wildcards in a filename must stay literal.
+        vim.api.nvim_cmd({ cmd = "edit", args = { ctx.dir .. "/" .. row.name }, magic = { file = false } }, {})
+      end)
+    elseif id == "show" or id == "file_diff" or id == "branch_diff" or id == "stash_diff" then
+      local opts = { cwd = ctx.dir, mode = "diff" }
+      if id == "show" then
+        opts.mode, opts.target = "show", row.oid
+      elseif id == "branch_diff" then
+        opts.target = row.oid .. "..HEAD"
+      elseif id == "stash_diff" then
+        local patch, err = preview(ctx.dir, row)
+        if not patch then
+          error(err, 0)
+        end
+        opts.mode, opts.stdin = "patch", patch.diff
+      else
+        opts.mode = row.group == "staged" and "staged" or "diff"
+        opts.paths = { row.name }
+      end
+      ctx.leave(function()
+        require("git-gud.diff").open(opts)
+      end)
+    elseif id == "new_branch" or id == "rename" then
+      ui.input {
+        title = m.desc,
+        prompt = "Branch name",
+        on_submit = function(name)
+          if name then
+            ctx.apply(id, row, { name = name })
+          end
+        end,
+      }
+    elseif id == "stash_new" then
+      ui.form {
+        title = "New stash",
+        fields = {
+          { id = "message", label = "Message", type = "text", value = "" },
+          { id = "untracked", label = "Include untracked files", type = "toggle", value = false },
+        },
+        on_submit = function(values)
+          ctx.apply(id, nil, values)
+        end,
+      }
+    else
+      ctx.apply(id == "reset" and ctx.mode ~= "soft" and "reset_" .. ctx.mode or id, row, sig and { sig = sig } or nil)
+    end
+  end
+  if m.confirm then
+    local title = id == "reset" and ("reset branch (" .. ctx.mode .. ")") or m.desc
+    return ctx.ask(title, row and vim.fn.strtrans(row.name) or ctx.dir, execute)
+  end
+  execute()
+end
+
+local function keys(tab)
+  local out =
+    { { key = ".", desc = "row actions", action = "menu" }, { key = ":", desc = "palette", action = "palette" } }
+  for _, a in ipairs(registry.list()) do
+    local m = a.meta
+    if (m.tab == tab or m.tab == "all") and m.key then
+      -- Confirm centrally: a palette selection has no corresponding core key.
+      out[#out + 1] = { key = m.key, desc = m.desc, action = a.id, danger = m.confirm, confirm = false }
+    end
+  end
+  return out
+end
+
+local function section_rows(snap, group)
+  -- An empty section stays empty: a placeholder row would be counted.
+  return snap.rows[group]
+end
+
+local function tabs(ctx, snap)
+  local result, ui = {}, require "opentui.ui"
+  for _, tab in ipairs(TABS) do
+    local id, sections = tab[1], {}
+    for _, group in ipairs(tab[4]) do
+      sections[#sections + 1] = { id = group, title = TITLES[group], rows = section_rows(snap, group) }
+    end
+    local function action(name, event)
+      local context = vim.tbl_extend("force", ctx, { tab = id, row = event.row and event.row.data })
+      if name == "menu" or name == "palette" then
+        return palette.open(context, name == "menu")
+      end
+      registry.get(name).fn(context)
+    end
+    local body = {
+      columns = 1,
+      keys = keys(id),
+      sections = sections,
+      search = ui.features.search or nil,
+      preview = {
+        position = "right",
+        on_preview = function(row, cb)
+          cb(preview(ctx.dir, row.data, row.label))
+        end,
+      },
+      on_action = action,
+      on_select = function(row, event)
+        if row and row.data then
+          action("home." .. tab[3], event)
+        end
+      end,
+    }
+    for _, section in ipairs(sections) do
+      if ui.features.start and section.rows[1] then
+        body.start = section.rows[1].id
+        break
+      end
+    end
+    result[#result + 1] = { id = id, title = tab[2], spec = body }
+  end
+  return result
+end
+
+function M.open(screen)
+  local loaded, ui = pcall(require, "opentui.ui")
+  if not loaded or not ui.features or not ui.features.tabs then
+    return require("git-gud.ui").error_popup "Git Home needs opentui.nvim with tabs support."
+  end
+  local cwd = git.repo_cwd()
+  local root = git.run(cwd, "rev-parse", "--show-toplevel")
+  if root.code ~= 0 then
+    return ui.notice("Not inside a Git worktree", { level = "warn" })
+  end
+  local ctx = { dir = root.stdout:gsub("\n$", ""), ask = ask }
+  local snap = repo.read(ctx.dir)
+  local after_close
+  ctx.leave = function(fn)
+    if ctx.handle and ctx.handle:is_open() then
+      after_close = fn
+      ctx.handle:close()
+    else
+      fn()
+    end
+  end
+  ctx.refresh = function()
+    if not ctx.handle or not ctx.handle:is_open() then
+      return
+    end
+    snap = repo.read(ctx.dir)
+    local patch = { tabs = {}, title = "Git Home · " .. snap.header }
+    for _, tab in ipairs(TABS) do
+      local sections = {}
+      for _, group in ipairs(tab[4]) do
+        sections[group] = { rows = section_rows(snap, group) }
+      end
+      patch.tabs[tab[1]] = { sections = sections }
+    end
+    ctx.handle:update(patch)
+  end
+  ctx.apply = function(id, row, opts)
+    local success, out = pcall(repo.apply, ctx.dir, id, row, opts)
+    ctx.refresh()
+    if not success then
+      -- The confirm that led here is still closing, and focus would fall to the
+      -- editor under Home. Show the notice after it, then take focus back.
+      return vim.schedule(function()
+        ui.notice(tostring(out), {
+          level = "error",
+          wait = true,
+          on_close = function()
+            vim.schedule(function()
+              if ctx.handle and ctx.handle:is_open() and ctx.handle.focus then
+                ctx.handle:focus()
+              end
+            end)
+          end,
+        })
+      end)
+    end
+    if id == "stash_new" and type(out) == "string" and out:find("No local changes", 1, true) then
+      return ui.toast("Nothing to stash", { level = "warn" })
+    end
+    ui.toast((registry.get("home." .. id) or registry.get "home.reset").meta.desc .. " · done", { level = "ok" })
+  end
+  if screen == "palette" then
+    return palette.open(ctx, false)
+  end
+  if screen == "commit" then
+    return M.dispatch("commit", ctx)
+  end
+  ctx.handle = ui.tabs {
+    id = "git-gud.home:" .. ctx.dir,
+    title = "Git Home · " .. snap.header,
+    width = 0.92,
+    height = 0.85,
+    tabs = tabs(ctx, snap),
+    active = screen or "status",
+    on_close = function()
+      if after_close then
+        vim.schedule(after_close)
+      end
+    end,
+  }
+  return ctx.handle
+end
+
+return M

@@ -63,7 +63,7 @@ describe("parity registry", function()
 
   it("reports implemented ids through status()", function()
     eq(actions.status "global_keybindings.view_diffing_options", "implemented")
-    eq(actions.status "files.stage", "pending")
+    eq(actions.status "files.stage", "implemented")
   end)
 
   it("prints the summary", function()

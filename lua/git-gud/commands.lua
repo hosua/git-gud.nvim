@@ -30,6 +30,12 @@ M.subcommands = {
   end,
 }
 
+for _, name in ipairs { "home", "log", "branches", "stash", "commit", "palette" } do
+  M.subcommands[name] = function()
+    require("git-gud.screens.home").open(name ~= "home" and name or nil)
+  end
+end
+
 --- @param fargs string[]
 --- @param bang boolean
 function M.dispatch(fargs, bang)
