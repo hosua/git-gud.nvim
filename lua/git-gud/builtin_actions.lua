@@ -15,10 +15,12 @@ function M.register()
   reg("diff.raw", gg "raw", { desc = "branch against origin main/master, plain text" })
   reg("diff.pick", gg "pick", {
     desc = "pick a diff: branch, commits, another branch, a commit, a..b",
+    note = "reverse direction is by typing b..a",
     parity = { "global_keybindings.view_diffing_options" },
   })
   reg("link.open_commit", gg "open_commit", {
     desc = "open the commit's web page",
+    note = "works on the cursor/blame commit only until the log/reflog panels exist",
     parity = {
       "commits.open_commit_in_browser",
       "reflog.open_commit_in_browser",
@@ -27,12 +29,7 @@ function M.register()
   })
   reg("link.yank_commit", gg "yank_link", {
     desc = "yank the web URL of the commit under the cursor",
-    note = "URL only; hash, diff, message and author are still missing",
-    parity = {
-      "commits.copy_commit_attribute_to_clipboard",
-      "reflog.copy_commit_attribute_to_clipboard",
-      "sub_commits.copy_commit_attribute_to_clipboard",
-    },
+    note = "URL only; does not cover the Copy... menu (hash, diff, message, author), so it claims no parity id",
   })
   reg("link.open_repo", gg "open_repo", { desc = "open the repo's web page" })
   reg("link.web", gg "web", { desc = "open the last diff on the host's web page" })
