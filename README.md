@@ -18,12 +18,16 @@ It replaces the `git*.lua` modules that used to live in the config and the diffv
 
 `<leader>gd` toggles the modal closed only when focus is outside it. With focus inside the lazydiff terminal the keys go to lazydiff, so press `<C-\><C-n>` first, then `<leader>gd`.
 
-Files that were never added do not show in `<leader>gd`. The diff covers tracked changes only, so run `git add -N <file>` (intent to add) and the file appears.
+With a built `opentui.nvim`, `<leader>gd` opens git-gud's viewer, including untracked files.
+Use `⇥` to switch Files/Diff, `{` / `}` to move by hunk, and `V` to select lines.
+`s` stages the file, hunk or selection; `S` stages the whole file. `i` switches to staged changes for `u` (unstage).
+`x` asks before discarding unstaged changes; on staged changes it only unstages. `?` lists the keys.
+If OpenTUI or its binary is missing the plugin uses lazydiff, which only shows tracked changes.
 
 ## Requirements
 
 - Neovim 0.11 or newer, and git 2.38 or newer (the merge conflict check uses `git merge-tree --write-tree`).
-- `hosua/lazydiff.vim`. `setup()` raises an error naming it when it is missing.
+- A built `hosua/opentui.nvim`, or `hosua/lazydiff.vim` for the fallback viewer.
 - `hosua/popup.nvim` and `nvim-lua/plenary.nvim`.
 - Optional: gitsigns.nvim. Only the blame panel link (`gx`) reads its blame cache.
 
@@ -171,6 +175,8 @@ Every option, with its default:
 
 ```lua
 require("git-gud").setup {
+  -- Prefer the built-in viewer when available. Set to "lazydiff" to force the fallback.
+  viewer = "opentui",
   -- Set to false to install no keys. Each key can be a string, or false to turn that one off.
   keymaps = {
     diff = "<leader>gd",

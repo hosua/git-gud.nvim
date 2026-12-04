@@ -14,7 +14,7 @@ function M.missing()
   local out = {}
   for _, dep in ipairs(REQUIRED) do
     local ok, err = pcall(require, dep.module)
-    if not ok then
+    if not ok and not (dep.module == "lazydiff" and require("git-gud.diff").available()) then
       out[#out + 1] = vim.tbl_extend("force", dep, { err = tostring(err):match "[^\n]*" })
     end
   end
