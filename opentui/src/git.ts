@@ -1,8 +1,8 @@
 // Git source adapter, based on lazydiff-tui/src/git.ts. No shell and no
 // parsing git's human-readable status to decide which paths to change.
 import { resolve } from "node:path";
-import type { State } from "./model";
-import { parse, selection } from "./patch";
+import type { State } from "./model.ts";
+import { parse, selection } from "./patch.ts";
 
 const MODES = ["diff", "staged", "show", "worktree", "branch", "patch"] as const;
 export type Mode = (typeof MODES)[number];

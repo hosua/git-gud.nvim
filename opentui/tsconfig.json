@@ -1,0 +1,4 @@
+{
+  "extends": "./.opentui/tsconfig.plugin.json",
+  "include": ["*.tsx", "src", "test"]
+}

@@ -46,6 +46,7 @@ export function bindings(s: State, mode: string, writable = true): Key[] {
     return keys;
   }
   if (s.dialog === "help") {
+    add("j", "next page", "page");
     add("?", "back");
     add("escape", "back", "?");
     add("q", "close");

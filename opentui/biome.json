@@ -1,0 +1,4 @@
+{
+  "extends": ["./.opentui/biome.json"],
+  "files": { "includes": ["src/**", "test/**", "*.tsx", "*.json", "!test/__snapshots__"] }
+}

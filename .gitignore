@@ -2,3 +2,6 @@
 .luarc.json
 doc/tags
 .tests/
+build/logs/
+opentui/.opentui
+opentui/node_modules
