@@ -147,7 +147,8 @@ function chosenRows(file: { hunks: number[]; rows: string[] }, line: number, anc
 const changedIn = (file: { rows: string[] }, set: Set<number>) =>
   [...set].some((n) => file.rows[n]![0] === "+" || file.rows[n]![0] === "-");
 
-const CASES = 150;
+const CASES = Number(process.env.GG_CASES ?? 150);
+const SEED = Number(process.env.GG_SEED ?? 0);
 const CONFIGS = [
   ["s: unstaged view", "s", "diff", undefined],
   ["s: HEAD view, clean index", "s", "diff", "HEAD"],
@@ -160,7 +161,7 @@ const CONFIGS = [
 for (const [name, key, mode, target] of CONFIGS)
   for (const eol of ["with", "no-EOL"] as const) {
     test(`random selections (${name}, ${eol}) change exactly the selected lines`, async () => {
-      const r = rng(name.length * 7919 + key.charCodeAt(0) + (eol === "with" ? 0 : 104729));
+      const r = rng(name.length * 7919 + key.charCodeAt(0) + (eol === "with" ? 0 : 104729) + SEED * 1000003);
       let applied = 0;
       for (let c = 0; c < CASES; c++) {
         reinit();
