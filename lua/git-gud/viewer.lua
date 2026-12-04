@@ -1,4 +1,4 @@
---- The one place that talks to lazydiff.vim. Every diff the plugin shows goes
+--- The one place that routes git-gud actions to a viewer. Every diff goes
 --- through here, and each one is remembered so :GitGudWeb can open the same
 --- comparison on the host's web page.
 local deps = require "git-gud.deps"
@@ -43,15 +43,21 @@ end
 
 --- Run `fn(lazydiff)`; a missing plugin or an error inside lazydiff becomes a popup.
 --- @return boolean ok
-local function with_lazydiff(fn)
-  local ld, missing = deps.lazydiff()
+local function with_viewer(fn)
+  local ld, missing
+  local diff = require "git-gud.diff"
+  if diff.available() then
+    ld = diff
+  else
+    ld, missing = deps.lazydiff()
+  end
   if not ld then
     ui.error_popup(missing, TITLE)
     return false
   end
   local ok, err = pcall(fn, ld)
   if not ok then
-    ui.error_popup("lazydiff failed.\n\n" .. tostring(err), TITLE)
+    ui.error_popup("Diff viewer failed.\n\n" .. tostring(err), TITLE)
   end
   return ok
 end
@@ -59,7 +65,7 @@ end
 --- Everything uncommitted (staged and unstaged) against HEAD, toggling the modal.
 --- @param cwd string
 function M.toggle_worktree(cwd)
-  with_lazydiff(function(ld)
+  with_viewer(function(ld)
     ld.toggle { mode = "diff", target = "HEAD", cwd = cwd }
     if ld.is_open() then
       last = { cwd = cwd, kind = "range", from = "HEAD" }
@@ -70,7 +76,7 @@ end
 --- Everything uncommitted against HEAD, always opening (never closing).
 --- @param cwd string
 function M.worktree(cwd)
-  with_lazydiff(function(ld)
+  with_viewer(function(ld)
     -- lazydiff reports a failed open (and says why) by returning false.
     if ld.diff("HEAD", nil, cwd) ~= false then
       last = { cwd = cwd, kind = "range", from = "HEAD" }
@@ -82,7 +88,7 @@ end
 --- @param cwd string
 --- @param target string
 function M.range(cwd, target)
-  with_lazydiff(function(ld)
+  with_viewer(function(ld)
     if ld.diff(target, nil, cwd) == false then
       return
     end
@@ -95,7 +101,7 @@ end
 --- @param cwd string
 --- @param rev string
 function M.commit(cwd, rev)
-  with_lazydiff(function(ld)
+  with_viewer(function(ld)
     if ld.show(rev, cwd) == false then
       return
     end

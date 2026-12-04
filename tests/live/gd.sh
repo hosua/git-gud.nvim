@@ -4,7 +4,7 @@
 # press from normal mode (after <C-\><C-n>) closes it. Untracked files are not
 # listed unless intent-to-add.
 set -uo pipefail
-source "$(dirname "$(readlink -f "$0")")/lib.sh"
+source "$(dirname "$(readlink -f "$0")")/lib/gg_lib.sh"
 fail=0
 ok() { "$@" || fail=1; }
 gg_setup

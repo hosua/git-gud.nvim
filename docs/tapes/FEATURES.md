@@ -4,3 +4,4 @@
 | `<leader>gd` lazydiff modal on uncommitted work | `docs/tapes/gd-modal.tape` | `docs/media/gd-modal.png`, `gd-modal.gif` |
 | `:GitGudWeb` compare link toast, `<leader>gL` yank toast | `docs/tapes/web-link.tape` | `docs/media/web-link.png`, `yank-link.png`, `web-link.gif` |
 | `:checkhealth git-gud` | `docs/tapes/checkhealth.tape` | `docs/media/checkhealth.png`, `checkhealth.gif` |
+| standalone diff viewer: unified diff, stage a hunk, line selection, keys list, discard confirm (default No) | `docs/tapes/diff-viewer.tape` (fixture `docs/tapes/diff-demo.sh`) | `docs/media/diff-viewer.png`, `diff-viewer-staged-hunk.png`, `diff-viewer-lines.png`, `diff-viewer-keys.png`, `diff-viewer-discard.png`, `diff-viewer.gif` |
