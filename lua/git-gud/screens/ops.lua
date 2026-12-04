@@ -129,15 +129,26 @@ function HANDLERS.upstream(ctx, _, row)
   local rows = {
     { id = "set", label = "set upstream…", hint = "choose a remote branch" },
     { id = "unset", label = "unset upstream" },
-    { id = "reset", label = "reset current branch to its upstream", hint = "hard reset", hl = "danger" },
+    { id = "reset", label = "reset this branch to its upstream", hint = "drops its unpushed commits", hl = "danger" },
   }
   palette.pick("Upstream of " .. vim.fn.strtrans(row.name), rows, function(choice)
     if choice.id == "unset" then
       ctx.apply("upstream_unset", row, nil, "unset upstream")
     elseif choice.id == "reset" then
-      ctx.ask("reset to upstream (hard)", vim.fn.strtrans(row.name), function()
-        ctx.apply("upstream_reset", nil, nil, "reset to upstream")
-      end)
+      local ok_plan, plan = pcall(remote.upstream_plan, ctx.dir, row.name)
+      if not ok_plan then
+        return require("opentui.ui").notice(tostring(plan), { level = "error", wait = true, on_close = ctx.refocus })
+      end
+      local how = plan.current and "hard reset: the working tree is overwritten" or "moves the branch ref only"
+      local lost = plan.lost > 0 and (", dropping %d local commit%s"):format(plan.lost, plan.lost == 1 and "" or "s")
+        or ""
+      ctx.ask(
+        "reset " .. vim.fn.strtrans(plan.branch) .. " to " .. vim.fn.strtrans(plan.upstream),
+        how .. lost,
+        function()
+          ctx.apply("upstream_reset", row, nil, "reset to upstream")
+        end
+      )
     else
       local refs = branch_rows(ctx)
       palette.pick("Upstream for " .. vim.fn.strtrans(row.name), refs, function(target)

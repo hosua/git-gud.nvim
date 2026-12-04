@@ -186,8 +186,8 @@ function M.register()
   home("undo", both, "undo last history move", "u", nil, { "global_keybindings.undo" }, true)
   home("redo", both, "redo", "U", nil, { "global_keybindings.redo" }, true)
 
-  home("ours", "status", "keep our version of the file", "o", { "conflicts" }, nil, true)
-  home("theirs", "status", "keep their version of the file", "t", { "conflicts" }, nil, true)
+  home("ours", "status", "keep the HEAD side of the file", "o", { "conflicts" }, nil, true)
+  home("theirs", "status", "keep the incoming side of the file", "t", { "conflicts" }, nil, true)
   home("resolve", "status", "resolve conflicts hunk by hunk", "M", { "conflicts" }, {
     "files.view_merge_conflict_options",
     "main_panel_merging.view_merge_conflict_options",

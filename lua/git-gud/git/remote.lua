@@ -190,14 +190,39 @@ function M.set_upstream(dir, branch, remote_ref)
   return u.run(dir, "branch", "--set-upstream-to=" .. remote_ref, "--", branch)
 end
 
---- Move the current branch to its upstream (hard).
-function M.reset_to_upstream(dir)
-  need(not u.dirty(dir), "Commit or stash local changes first")
+--- What resetting `branch` to its upstream would do, for the confirmation:
+--- the branch, the exact upstream ref and how many local commits it drops.
+--- @return { branch: string, upstream: string, current: boolean, lost: integer }
+function M.upstream_plan(dir, branch)
+  need(
+    git.run(dir, "rev-parse", "--verify", "--quiet", "--end-of-options", "refs/heads/" .. tostring(branch)).code == 0,
+    "Unknown local branch"
+  )
+  local up = git.line(dir, "rev-parse", "--abbrev-ref", branch .. "@{upstream}")
+  need(up ~= "", "No upstream is set for " .. branch)
+  local lost = tonumber(git.line(dir, "rev-list", "--count", "--end-of-options", up .. ".." .. branch)) or 0
+  return {
+    branch = branch,
+    upstream = up,
+    current = git.line(dir, "symbolic-ref", "--quiet", "--short", "HEAD") == branch,
+    lost = lost,
+  }
+end
+
+--- Make `branch` equal its upstream. The checked-out branch is hard-reset (the
+--- worktree must be clean); any other branch only has its ref moved, which
+--- touches no files. It never acts on a branch other than the one named.
+function M.reset_to_upstream(dir, branch)
+  local plan = M.upstream_plan(dir, branch)
+  local target = git.line(dir, "rev-parse", "--verify", "--end-of-options", plan.upstream .. "^{commit}")
+  need(target ~= "", "The upstream no longer exists: fetch first")
   need(not u.progress(dir), "Finish or abort the operation in progress first")
-  local branch = current_branch(dir)
-  need(upstream(dir, branch), "No upstream is set for " .. branch)
+  if not plan.current then
+    return u.run(dir, "branch", "-f", "--", branch, target)
+  end
+  need(not u.dirty(dir), "Commit or stash local changes first")
   need(u.run(dir, "ls-files", "--others", "--ignored", "--exclude-standard") == "", "Move ignored files aside first")
-  return u.run(dir, "reset", "--hard", "--end-of-options", branch .. "@{upstream}")
+  return u.run(dir, "reset", "--hard", target)
 end
 
 -- Tags

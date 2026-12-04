@@ -15,4 +15,4 @@
 │                                                     │                                            │
 │                                                     │                                            │
 │                                                     │                                            │
-╰────── j/k move  o keep ours  t keep theirs  b keep both  u undo  s mark resolved  q close ───────╯
+╰──── j/k move  o keep ours  t keep theirs  b keep both  u undo  s mark resolved  q/Esc close ─────╯

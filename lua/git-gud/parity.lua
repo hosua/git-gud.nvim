@@ -57,7 +57,7 @@ return {
     lazygit = "Pull",
     key = "p",
     where = "any_screen",
-    how = "palette “Pull…” (configure upstream or update lower stacked branches); Status, key `p`.",
+    how = "palette “Pull…” (configure upstream or update lower stacked branches); Status, key `F`.",
     status = "pending",
   },
   {
@@ -138,7 +138,7 @@ return {
     lazygit = "Next screen mode (normal/half/fullscreen)",
     key = "+",
     where = "any_screen",
-    how = "key `+` (normal, half or full).",
+    how = "palette “Next screen mode” (normal, half or full); `+` is “new” in lists.",
     status = "pending",
   },
   {
@@ -255,7 +255,7 @@ return {
     lazygit = "Undo",
     key = "z",
     where = "any_screen",
-    how = "palette “Undo”; Home, key `z` (commit history only).",
+    how = "palette “Undo”; Home, key `u` (commit history only).",
     status = "pending",
   },
   {
@@ -264,7 +264,7 @@ return {
     lazygit = "Redo",
     key = "Z",
     where = "any_screen",
-    how = "palette “Redo”; Home, key `Z` (commit history only).",
+    how = "palette “Redo”; Home, key `U` (commit history only).",
     status = "pending",
   },
   {
@@ -561,7 +561,7 @@ return {
     lazygit = "Squash",
     key = "s",
     where = "log",
-    how = "menu “Squash”.",
+    how = "key `s` (confirm; folds into the commit below).",
     status = "pending",
   },
   {
@@ -570,7 +570,7 @@ return {
     lazygit = "Fixup",
     key = "f",
     where = "log",
-    how = "menu “Fixup”.",
+    how = "key `f` (confirm).",
     status = "pending",
   },
   {
@@ -606,7 +606,7 @@ return {
     lazygit = "Drop",
     key = "d",
     where = "log",
-    how = "menu “Drop”.",
+    how = "key `d` (confirm).",
     status = "pending",
   },
   {
@@ -615,7 +615,7 @@ return {
     lazygit = "Edit (start interactive rebase)",
     key = "e",
     where = "log",
-    how = "menu “Stop at commit” (start rebase here or mark for edit).",
+    how = "key `e` (stop at commit; confirm).",
     status = "pending",
   },
   {
@@ -660,7 +660,7 @@ return {
     lazygit = "Move commit down one",
     key = "<ctrl+j>, <alt+down>",
     where = "log",
-    how = "menu “Move commit down one”.",
+    how = "key `<C-j>` (confirm).",
     status = "pending",
   },
   {
@@ -669,7 +669,7 @@ return {
     lazygit = "Move commit up one",
     key = "<ctrl+k>, <alt+up>",
     where = "log",
-    how = "menu “Move commit up one”.",
+    how = "key `<C-k>` (confirm).",
     status = "pending",
   },
   {
@@ -678,7 +678,7 @@ return {
     lazygit = "Paste (cherry-pick)",
     key = "V",
     where = "log",
-    how = "palette “Paste copied commits”.",
+    how = "key `V` (confirm).",
     status = "pending",
   },
   {
@@ -723,7 +723,7 @@ return {
     lazygit = "Tag commit",
     key = "T",
     where = "log",
-    how = "menu “Tag commit”.",
+    how = "key `T`.",
     status = "pending",
   },
   {
@@ -777,7 +777,7 @@ return {
     lazygit = "Create new branch off of commit",
     key = "n",
     where = "log",
-    how = "menu “Branch from commit”.",
+    how = "key `+`.",
     status = "pending",
   },
   {
@@ -1011,7 +1011,7 @@ return {
     lazygit = "Stash",
     key = "s",
     where = "status",
-    how = "menu “Stash all changes”; Stash, key `n`.",
+    how = "menu “Stash all changes”; Stash, key `+`.",
     status = "pending",
   },
   {
@@ -1200,7 +1200,7 @@ return {
     lazygit = "New branch",
     key = "n",
     where = "branches_local",
-    how = "key `n`.",
+    how = "key `+`.",
     status = "pending",
   },
   {
@@ -1326,7 +1326,7 @@ return {
     lazygit = "New tag",
     key = "T",
     where = "branches_local",
-    how = "menu “New tag”.",
+    how = "key `T`.",
     status = "pending",
   },
   {
@@ -1407,7 +1407,7 @@ return {
     lazygit = "Pick hunk",
     key = "<space>",
     where = "conflict_viewer",
-    how = "menu “Keep selected side”.",
+    how = "keys `o` (HEAD side; in a rebase, the onto side) and `t` (incoming side; in a rebase, your commit).",
     status = "pending",
   },
   {
@@ -1416,7 +1416,7 @@ return {
     lazygit = "Pick both hunks",
     key = "b",
     where = "conflict_viewer",
-    how = "menu “Keep both sides”.",
+    how = "key `b`.",
     status = "pending",
   },
   {
@@ -1497,7 +1497,7 @@ return {
     lazygit = "Return to files panel",
     key = "<esc>",
     where = "conflict_viewer",
-    how = "key `Esc`.",
+    how = "keys `Esc` and `q`.",
     status = "pending",
   },
   {
@@ -1776,7 +1776,7 @@ return {
     lazygit = "Create new branch off of commit",
     key = "n",
     where = "reflog",
-    how = "menu “Branch from commit”.",
+    how = "key `+`.",
     status = "pending",
   },
   {
@@ -2019,7 +2019,7 @@ return {
     lazygit = "New remote",
     key = "n",
     where = "repo_remotes",
-    how = "key `n`.",
+    how = "key `+`.",
     status = "pending",
   },
   {
@@ -2262,7 +2262,7 @@ return {
     lazygit = "Pop",
     key = "g",
     where = "stash",
-    how = "key `p`.",
+    how = "key `P`.",
     status = "pending",
   },
   {
@@ -2640,7 +2640,7 @@ return {
     lazygit = "New tag",
     key = "n",
     where = "branches_tags",
-    how = "key `n` (name and optional description).",
+    how = "key `T` (name and optional description).",
     status = "pending",
   },
   {

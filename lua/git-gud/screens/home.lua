@@ -142,13 +142,13 @@ function M.dispatch(id, ctx)
       ctx.leave(function()
         require("git-gud.diff").open(opts)
       end)
-    elseif id == "new_branch" or id == "rename" then
+    elseif id == "new_branch" or id == "rename" or id == "branch_from" then
       ui.input {
         title = m.desc,
         prompt = "Branch name",
         on_submit = function(name)
           if name then
-            ctx.apply(id, row, { name = name })
+            ctx.apply(id == "branch_from" and "new_branch" or id, row, { name = name }, m.desc)
           end
         end,
       }
@@ -177,7 +177,16 @@ function M.dispatch(id, ctx)
   end
   if m.confirm and not (id == "delete_branch" and row and row.group == "tags") then
     local title = id == "reset" and ("reset branch (" .. ctx.mode .. ")") or m.desc
-    return ctx.ask(title, row and vim.fn.strtrans(row.name) or ctx.dir, execute)
+    local target = row and vim.fn.strtrans(row.name) or ctx.dir
+    if id == "undo" or id == "redo" then
+      -- The move is what the user confirms, not the row under the cursor.
+      local move = require("git-gud.git.reflog").describe(ctx.dir, id)
+      if not move then
+        return execute()
+      end
+      target = vim.fn.strtrans(move)
+    end
+    return ctx.ask(title, target, execute)
   end
   execute()
 end
