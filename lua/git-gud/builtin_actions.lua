@@ -150,7 +150,7 @@ function M.register()
   -- Phase 2b: rebase mode, cherry-pick, conflicts, reflog and undo, tags, remotes.
   -- Anything that rewrites history confirms first, in danger.
   local rewrite = "rewrites the commits above it"
-  home("rebase_start", "log", "interactive rebase from here", "i", commits, {
+  home("rebase_start", "log", "rebase from here", "i", commits, {
     "commits.start_interactive_rebase",
     "commits.pick",
   })
@@ -159,8 +159,8 @@ function M.register()
   home("fixup", "log", "fixup into the commit below (" .. rewrite .. ")", "f", commits, { "commits.fixup" }, true)
   home("drop", "log", "drop commit (" .. rewrite .. ")", "d", commits, { "commits.drop" }, true)
   home("stop", "log", "stop at commit to amend it", "e", commits, { "commits.edit_start_interactive_rebase" }, true)
-  home("move_up", "log", "move commit up (newer)", "<A-k>", commits, { "commits.move_commit_up_one" }, true)
-  home("move_down", "log", "move commit down (older)", "<A-j>", commits, { "commits.move_commit_down_one" }, true)
+  home("move_up", "log", "move commit up (newer)", "<C-k>", commits, { "commits.move_commit_up_one" }, true)
+  home("move_down", "log", "move commit down (older)", "<C-j>", commits, { "commits.move_commit_down_one" }, true)
   home(
     "fixup_commit",
     "log",
@@ -178,13 +178,13 @@ function M.register()
     "commits.reset_copied_cherry_picked_commits_selection",
     "reflog.reset_copied_cherry_picked_commits_selection",
   })
-  home("branch_from", both, "new branch from commit", "n", history, {
+  home("branch_from", both, "new branch from commit", "+", history, {
     "commits.create_new_branch_off_of_commit",
     "reflog.create_new_branch_off_of_commit",
   })
   home("tag_commit", "log", "tag commit", "T", commits, { "commits.tag_commit" })
-  home("undo", both, "undo last history move", "z", nil, { "global_keybindings.undo" }, true)
-  home("redo", both, "redo", "Z", nil, { "global_keybindings.redo" }, true)
+  home("undo", both, "undo last history move", "u", nil, { "global_keybindings.undo" }, true)
+  home("redo", both, "redo", "U", nil, { "global_keybindings.redo" }, true)
 
   home("ours", "status", "keep our version of the file", "o", { "conflicts" }, nil, true)
   home("theirs", "status", "keep their version of the file", "t", { "conflicts" }, nil, true)
@@ -204,7 +204,7 @@ function M.register()
   home("op_skip", "all", "skip the step of the operation in progress", nil, nil, nil, true)
   home("op_abort", "all", "abort the operation in progress", nil, nil, nil, true)
 
-  home("new_tag", "branches", "new tag at ref", "n", branches, { "tags.new_tag", "local_branches.new_tag" })
+  home("new_tag", "branches", "new tag at ref", "T", branches, { "tags.new_tag", "local_branches.new_tag" })
   home("push_ref", "branches", "push branch or tag", "P", { "local_refs", "tags" }, { "tags.push_tag" })
   home("upstream", "branches", "upstream options", "u", { "local_refs", "remote_refs" }, {
     "local_branches.view_upstream_options",
@@ -212,16 +212,64 @@ function M.register()
   })
   home("push", "status", "push current branch", "P")
   home("force_push", "status", "force push with lease (overwrites the remote branch)", nil, nil, nil, true)
-  home("pull", "status", "pull (fast-forward only)", "p")
+  home("pull", "status", "pull (fast-forward only)", "F")
   home("fetch", "status", "fetch all remotes", "f", nil, { "files.fetch" })
 
   local remotes = { "remotes" }
-  home("remote_add", "repo", "new remote", "n", nil, { "remotes.new_remote" })
+  home("remote_add", "repo", "new remote", "+", nil, { "remotes.new_remote" })
   home("remote_remove", "repo", "remove remote", "d", remotes, { "remotes.remove" }, true)
   home("remote_rename", "repo", "rename remote", "r", remotes)
   home("remote_edit", "repo", "edit remote name or URL", "e", remotes, { "remotes.edit" })
   home("remote_fetch", "repo", "fetch remote", "f", remotes, { "remotes.fetch" })
   home("remote_branches", "repo", "show the remote's branches", nil, remotes, { "remotes.view_branches" })
+
+  -- Legend order when the window is narrow: the keys used most stay (1),
+  -- the rest drop first. The row menu and the palette list everything.
+  local priority = {
+    copy = 3,
+    checkout = 3,
+    revert = 3,
+    ["link.open_commit"] = 3,
+    rebase_start = 1,
+    reword = 1,
+    copy_pick = 1,
+    paste = 1,
+    squash = 2,
+    fixup = 2,
+    drop = 2,
+    stop = 3,
+    move_up = 3,
+    move_down = 3,
+    branch_from = 3,
+    tag_commit = 3,
+    undo = 2,
+    redo = 3,
+    ours = 1,
+    theirs = 1,
+    resolve = 1,
+    push = 2,
+    pull = 2,
+    fetch = 2,
+    operation = 1,
+    new_tag = 3,
+    push_ref = 2,
+    upstream = 2,
+    delete_branch = 2,
+    merge = 3,
+    rebase = 3,
+    branch_diff = 3,
+    remote_add = 1,
+    remote_remove = 2,
+    remote_rename = 3,
+    remote_edit = 2,
+    remote_fetch = 1,
+  }
+  for id, level in pairs(priority) do
+    local entry = require("git-gud.actions").get(id:find(".", 1, true) and id or ("home." .. id))
+    if entry then
+      entry.meta.priority = level
+    end
+  end
 end
 
 return M

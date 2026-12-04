@@ -1,7 +1,7 @@
 ╭──────────────────────────────────────── Git Home · main ─────────────────────────────────────────╮
-│ 1 Status  2 Log  3 Branches  4 Stash                                                             │
+│ 1 Status  2 Log  3 Branches  4 Stash  5 Reflog  6 Repo                                           │
 │──────────────────────────────────────────────────────────────────────────────────────────────────│
-│▾ Stashes  (1)                                       │ stashes: stash@{0}                         │
+│▾ Stashes  (1)                                       │ stash@{0}                                  │
 │  • stash@{0}  On main: a saved change               │  Loading…                                  │
 │                                                     │                                            │
 │                                                     │                                            │

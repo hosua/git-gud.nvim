@@ -161,7 +161,7 @@ function M.read_todo(dir, progress, rows)
     local action, abbr, subject = line:match "^(%a+) (%x+) ?(.*)$"
     if action and not line:match "^#" then
       n = n + 1
-      add(rows, "todo", action .. " " .. abbr .. " " .. subject, "todo", abbr, "todo-" .. n, "warn")
+      add(rows, "todo", action .. " " .. abbr:sub(1, 7) .. " " .. subject, "todo", abbr, "todo-" .. n, "warn")
     end
   end
 end

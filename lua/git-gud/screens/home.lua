@@ -189,7 +189,8 @@ local function keys(tab)
     local m = a.meta
     if registry.on_tab(m, tab) and m.key then
       -- Confirm centrally: a palette selection has no corresponding core key.
-      out[#out + 1] = { key = m.key, desc = m.desc, action = a.id, danger = m.confirm, confirm = false }
+      out[#out + 1] =
+        { key = m.key, desc = m.desc, action = a.id, danger = m.confirm, confirm = false, priority = m.priority }
     end
   end
   return out

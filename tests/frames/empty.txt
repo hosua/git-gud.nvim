@@ -1,5 +1,5 @@
 ╭─────────────────────────────── Git Home · No commits yet on main ────────────────────────────────╮
-│ 1 Status  2 Log  3 Branches  4 Stash                                                             │
+│ 1 Status  2 Log  3 Branches  4 Stash  5 Reflog  6 Repo                                           │
 │──────────────────────────────────────────────────────────────────────────────────────────────────│
 │▾ Staged  (0)                                        │ Preview                                    │
 │    No items                                         │  Nothing selected                          │
