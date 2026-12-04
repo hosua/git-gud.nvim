@@ -24,7 +24,14 @@ function M.failure(res)
   if #parts == 0 then
     return "git command failed"
   end
-  local lines = vim.split(table.concat(parts, "\n"), "\n", { plain = true })
+  -- Progress output rewrites its line with \r, and the hint: lines only repeat
+  -- what the notice and the O menu already offer.
+  local lines = {}
+  for _, line in ipairs(vim.split((table.concat(parts, "\n"):gsub("\r", "\n")), "\n", { plain = true })) do
+    if not line:match "^hint:" and not line:match "^Rebasing %(%d+/%d+%)$" then
+      lines[#lines + 1] = line
+    end
+  end
   if #lines > 14 then
     lines = vim.list_slice(lines, 1, 14)
     lines[#lines + 1] = "…"
