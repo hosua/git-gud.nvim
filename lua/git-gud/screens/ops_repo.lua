@@ -253,6 +253,24 @@ function H.filter_log(ctx, m)
   }
 end
 
+function H.filter_status(ctx)
+  local repo = require "git-gud.git.home"
+  local current = repo.status_filter(ctx.dir)
+  local rows = {}
+  for _, mode in ipairs(repo.STATUS_MODES) do
+    rows[#rows + 1] = {
+      id = mode,
+      label = mode == "all" and "all files" or (mode .. " files"),
+      hint = mode == current and "showing now" or "",
+    }
+  end
+  palette.pick("Filter files by status", rows, function(choice)
+    repo.set_status_filter(ctx.dir, choice.id)
+    ctx.refresh()
+    ctx.refocus()
+  end)
+end
+
 function H.filter_text(ctx)
   ui().toast("Press / in a list to narrow it by text; Esc clears", { level = "info" })
   ctx.refocus()

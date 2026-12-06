@@ -615,3 +615,63 @@ describe("phase 2c: log filter", function()
     end)
   end)
 end)
+
+describe("phase 2c: status filter and open", function()
+  it("shows only the chosen file groups and leaves the actions' own reads alone", function()
+    local d = fixture()
+    write(d .. "/a.txt", "changed\n")
+    write(d .. "/n.txt", "new\n")
+    git(d, "add", "c.txt")
+    write(d .. "/c.txt", "staged edit\n")
+    git(d, "add", "c.txt")
+    D.with_driver(d, function(rec)
+      rec.key("status", "filter_status")
+      eq("all", vim.tbl_filter(function(r)
+        return r.hint == "showing now"
+      end, rec.list.sections[1].rows)[1].id)
+      ok(pick(rec, "untracked"))
+      tick(rec)
+      local snap = H.read(d)
+      eq(0, #snap.rows.staged + #snap.rows.unstaged)
+      eq(1, #snap.rows.untracked)
+      ok(snap.header:find("untracked files", 1, true), snap.header)
+      -- staging is not limited by the view
+      H.apply(d, "stage", grow(d, "untracked", "n.txt"))
+      ok(git(d, "diff", "--cached", "--name-only"):find("n.txt", 1, true), "staged even though the view hides staged files")
+      rec.key("status", "filter_status")
+      ok(pick(rec, "all"))
+      tick(rec)
+      ok(#H.read(d).rows.unstaged >= 1)
+      ok(not H.read(d).header:find("showing", 1, true))
+    end)
+  end)
+
+  it("o opens the working copy through vim.ui.open, and refuses a file that is not there", function()
+    local d = fixture()
+    local c4 = grow(d, "commits", "c4")
+    local opened
+    local real = vim.ui.open
+    vim.ui.open = function(path)
+      opened = path
+      return {}, nil
+    end
+    local success, err = pcall(function()
+      D.with_driver(d, function(rec)
+        rec.key("log", "commit_files", c4)
+        local row = rec.list.sections[1].rows[1]
+        rec.list.on_action("open", { row = row, handle = rec.handle })
+        eq(d .. "/c.txt", opened)
+        vim.fn.delete(d .. "/c.txt")
+        opened = nil
+        rec.list.on_action("open", { row = row, handle = rec.handle })
+        vim.wait(300, function()
+          return #rec.notices > 0
+        end)
+        eq(nil, opened)
+        ok(rec.notices[1].msg:find("not in the working tree", 1, true))
+      end)
+    end)
+    vim.ui.open = real
+    assert(success, err)
+  end)
+end)

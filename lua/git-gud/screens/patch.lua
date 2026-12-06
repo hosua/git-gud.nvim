@@ -350,6 +350,7 @@ function M.files(ctx, row)
       { key = "<C-p>", desc = "patch", action = "menu", priority = 1 },
       { key = "y", desc = "copy path", action = "copy", priority = 3 },
       { key = "e", desc = "edit", action = "edit", priority = 3 },
+      { key = "o", desc = "open in default application", action = "open", priority = 3 },
       { key = "c", desc = "checkout file", action = "checkout", priority = 3, danger = true, confirm = false },
       { key = "d", desc = "remove from commit", action = "discard", priority = 2, danger = true, confirm = false },
     },
@@ -388,6 +389,15 @@ function M.files(ctx, row)
         vim.fn.setreg('"', data.path)
         vim.fn.setreg("+", data.path)
         ui().toast("Copied " .. vim.fn.strtrans(data.path), { level = "ok" })
+      elseif action == "open" then
+        local path = ctx.dir .. "/" .. data.path
+        if not vim.uv.fs_stat(path) then
+          return fail(data.path .. " is not in the working tree")
+        end
+        local opened, err = vim.ui.open(path)
+        if not opened then
+          return fail(err or "Nothing could open that file")
+        end
       elseif action == "edit" then
         handle:close "select"
         ctx.leave(function()
