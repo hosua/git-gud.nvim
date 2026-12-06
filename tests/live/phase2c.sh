@@ -70,6 +70,7 @@ open_home() {
     done
     expect "Git Home"; sleep 1
 }
+palette_pick() { smoke_type ':'; expect_soon 'Git command palette'; smoke_keys /; smoke_type "$1"; smoke_keys Enter; smoke_keys Enter; }
 close_home() { smoke_keys q; }
 
 smoke_keys ":call writefile([v:servername], '$LIVE_TMP/rpc')" Enter
@@ -137,7 +138,7 @@ scenario "B. build a patch from one file and remove it from its commit: exactly 
 open_home; smoke_keys 2; expect_soon 'edit b and add e'
 smoke_keys j j j; smoke_keys Enter; expect_soon 'Files ·'
 smoke_keys j; smoke_keys Space; sleep 0.5
-before=$(log_subjects); files_before=$(git show --stat --format= HEAD~2 | head -n 5)
+before=$(log_subjects); 
 smoke_keys C-p; expect_soon 'Patch ·'
 smoke_keys j j j; smoke_keys Enter; expect_soon 'remove the patch from'
 check "the confirm is a default-No danger dialog" screen_has 'proceed'
@@ -145,7 +146,7 @@ smoke_keys n; sleep 0.5
 check "No changes nothing" test "$(log_subjects)" = "$before"
 smoke_keys C-p; smoke_keys j j j; smoke_keys Enter; expect_soon 'remove the patch from'; smoke_keys y; sleep 2.5
 check "history keeps every subject" test "$(log_subjects)" = "$before"
-check "e.txt left the commit and the tree" bash -c "test ! -e e.txt && git show --stat --format= HEAD~2 | grep -q b.txt && ! git show --stat --format= HEAD~2 | grep -q e.txt"
+check "e.txt left the commit and the tree" bash -c "test ! -e e.txt && git show --stat --format= HEAD~3 | grep -q b.txt && ! git show --stat --format= HEAD~3 | grep -q e.txt"
 check "tree is clean" test -z "$(git status --porcelain)"
 smoke_keys Escape; smoke_keys q
 }
@@ -158,7 +159,7 @@ smoke_keys j j j j; smoke_keys b; expect_soon 'mark '; smoke_keys j; smoke_keys 
 check "a good mark was recorded" bash -c "git bisect log | grep -q '^git bisect good'"
 smoke_keys b; expect_soon 'reset bisect'; smoke_keys j j j; smoke_keys Enter; expect_soon 'returns to the commit'; smoke_keys n; sleep 0.5
 check "No keeps the bisect" test -f .git/BISECT_START
-smoke_keys b; smoke_keys j j j; smoke_keys Enter; smoke_keys y; sleep 2
+smoke_keys b; smoke_keys j j j; smoke_keys Enter; expect_soon 'returns to the commit'; smoke_keys y; sleep 2.5
 check "reset ended it and returned to main" bash -c "test ! -f .git/BISECT_START && test \"\$(git branch --show-current)\" = main"
 smoke_keys q
 }
@@ -166,33 +167,68 @@ scn_D() {
 scenario "D. worktrees: add from the Log, list, refuse a dirty removal, remove a clean one"
 open_home; smoke_keys 2; expect_soon 'later work'
 smoke_keys w; expect_soon 'Folder'
-smoke_keys Enter; smoke_keys C-u; smoke_type "$LIVE_TMP/wt/one"; smoke_keys Enter; smoke_keys C-s; sleep 2
+smoke_keys Enter; smoke_keys C-u; smoke_type "$LIVE_TMP/wt/one"; smoke_keys Enter; smoke_keys C-s; sleep 2.5
 check "the worktree exists" test -f "$LIVE_TMP/wt/one/a.txt"
+check "it is listed by git" bash -c "git worktree list | grep -q wt/one"
 smoke_keys 6; expect_soon 'Worktrees'
-check "it is listed" bash -c "git worktree list | grep -q wt/one"
 printf 'dirty\n' >"$LIVE_TMP/wt/one/new.txt"
-smoke_keys q
-git worktree remove "$LIVE_TMP/wt/one" 2>/dev/null && echo "  FAIL  git itself would have removed it" && fails=$((fails + 1))
+smoke_keys j
+palette_pick 'remove the worktree'; expect_soon 'remove the worktree'
+check "the confirm is the default-No danger dialog" screen_has 'proceed'
+smoke_keys y; sleep 2
+check "a dirty worktree is refused and stays" test -f "$LIVE_TMP/wt/one/new.txt"
+smoke_keys Enter; sleep 0.5
 rm -f "$LIVE_TMP/wt/one/new.txt"
+palette_pick 'remove the worktree'; expect_soon 'remove the worktree'; smoke_keys y; sleep 2.5
+check "a clean worktree is removed" test ! -e "$LIVE_TMP/wt/one"
+check "only the main worktree is left" test "$(git worktree list | wc -l)" = 1
+smoke_keys q
 }
+
 scn_E() {
 scenario "E. submodules: listed in Repo, updated, entered and left"
 open_home; smoke_keys 6; expect_soon 'Submodules'; expect 'libs/sub'
-smoke_keys u; sleep 2
-check "no Lua error" screen_lacks 'E[0-9]+:|\.lua:[0-9]+'
+palette_pick 'fetch and update the submodule'; expect_soon 'Select target'; smoke_keys Enter; sleep 3
+check "no Lua error after update" screen_lacks 'E[0-9]+:|\.lua:[0-9]+'
+check "the submodule is checked out" test -d libs/sub/.git -o -f libs/sub/.git
+palette_pick 'enter the submodule'; expect_soon 'Select target'; smoke_keys Enter; sleep 2
+expect 'Git Home'
+palette_pick 'back to the parent'; sleep 1.5
+expect 'Git Home'
+check "no Lua error after enter and back" screen_lacks 'E[0-9]+:|\.lua:[0-9]+'
 smoke_keys q
 }
+
 scn_F() {
-scenario "F. filters: / narrows Status, the log filter narrows the Log, a bad path is refused"
+scenario "F. filters: / narrows lists, the log filter narrows the Log, a bad path is refused"
 printf 'x\n' >>a.txt; printf 'y\n' >>b.txt
 open_home; expect_soon 'a.txt'; expect 'b.txt'
-smoke_keys /; smoke_type 'b.t'; sleep 0.5
-check "the list narrowed to b.txt" bash -c "true"
+for tab in 1 3 4 5 6; do
+    smoke_keys "$tab"; sleep 0.5
+    smoke_keys /; sleep 0.3; smoke_type 'zzqq'; sleep 0.5
+    smoke_screen >"$out/filter-tab$tab.txt"
+    check "tab $tab: / opens a filter query line" grep -q 'zzqq' "$out/filter-tab$tab.txt"
+    smoke_keys Escape; sleep 0.5
+    check "tab $tab: Esc clears the filter and keeps Home" screen_has 'Git Home'
+done
+smoke_type ':'; expect_soon 'Git command palette'; smoke_keys /; smoke_type 'zzqq'; sleep 0.5
+check "the palette narrows as you type" bash -c "! tmux -L '$SMOKE_SOCK' capture-pane -p | grep -q 'diff.worktree' && tmux -L '$SMOKE_SOCK' capture-pane -p | grep -q zzqq"
+smoke_keys Escape; smoke_keys Escape; sleep 0.5; screen_has 'Git command palette' && smoke_keys Escape
+smoke_keys 2; sleep 0.5; smoke_keys Enter; expect_soon 'Files ·'; smoke_keys /; smoke_type 'zzqq'; sleep 0.5
+check "the commit files list narrows as you type" bash -c "tmux -L '$SMOKE_SOCK' capture-pane -p | grep -q zzqq"
+smoke_keys Escape; sleep 0.3; smoke_keys q; sleep 0.5
+smoke_keys 1; sleep 0.5; smoke_keys /; smoke_type 'b.t'; sleep 0.5
 smoke_screen >"$out/status-filter.txt"
-check "a.txt row is gone while filtering" bash -c "! grep -E '^.{0,6}[•●] .*a\.txt' '$out/status-filter.txt'"
+check "Status narrowed to b.txt" bash -c "grep -q 'b.txt' '$out/status-filter.txt' && ! grep -E '^.{0,6}[•●] .*a\\.txt' '$out/status-filter.txt'"
 smoke_keys Escape
-smoke_keys 2; smoke_type ':'; expect_soon 'Git command palette'; smoke_type 'filter the commit'; smoke_keys Enter; expect_soon 'Author'
-smoke_keys Escape; smoke_keys q
+smoke_keys 2; palette_pick 'filter the commit'; expect_soon 'Author'
+smoke_keys Enter; smoke_keys C-u; smoke_type 'nobody-at-all'; smoke_keys Enter; smoke_keys C-s; sleep 1.5
+check "the Log narrowed to nothing" screen_has 'log filtered by author'
+palette_pick 'filter the commit'; expect_soon 'Author'
+smoke_keys Enter; smoke_keys C-u; smoke_keys Enter; smoke_keys j; smoke_keys Enter; smoke_keys C-u; smoke_type '../../outside'; smoke_keys Enter; smoke_keys C-s; sleep 1.5
+check "a path outside the repository is refused with a notice, Home stays" screen_has 'outside repository|Notice'
+smoke_keys Enter; sleep 0.5
+smoke_keys q
 check "no Lua error left on screen" screen_lacks 'E[0-9]+:'
 }
 
