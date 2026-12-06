@@ -15,4 +15,4 @@
 │                                                     │                                            │
 │                                                     │                                            │
 │                                                     │                                            │
-╰─────────────────── ⏎ select  . row actions  : palette  <C-r> refresh  q close ───────────────────╯
+╰──────── ⏎ select  . row actions  : palette  O continue/skip/abort  + new remote  q close ────────╯

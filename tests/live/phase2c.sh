@@ -188,12 +188,12 @@ smoke_keys q
 scn_E() {
 scenario "E. submodules: listed in Repo, updated, entered and left"
 open_home; smoke_keys 6; expect_soon 'Submodules'; expect 'libs/sub'
-palette_pick 'fetch and update the submodule'; expect_soon 'Select target'; smoke_keys Enter; sleep 3
+palette_pick 'update submodule'; expect_soon 'Select target'; smoke_keys Enter; sleep 3
 check "no Lua error after update" screen_lacks 'E[0-9]+:|\.lua:[0-9]+'
 check "the submodule is checked out" test -d libs/sub/.git -o -f libs/sub/.git
 palette_pick 'enter the submodule'; expect_soon 'Select target'; smoke_keys Enter; sleep 2
 expect 'Git Home'
-palette_pick 'back to the parent'; sleep 1.5
+palette_pick 'parent repo'; sleep 1.5
 expect 'Git Home'
 check "no Lua error after enter and back" screen_lacks 'E[0-9]+:|\.lua:[0-9]+'
 smoke_keys q

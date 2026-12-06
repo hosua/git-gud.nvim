@@ -147,6 +147,9 @@ function M.read(dir)
     header = header .. " · showing " .. mode .. " files"
   end
   local progress = u.progress(dir)
+  if progress and progress.kind == "bisect" then
+    progress = nil -- shown as "bisecting" below
+  end
   if progress then
     local steps = progress.step and progress.total and (" (%d/%d)"):format(progress.step, progress.total) or ""
     header = header .. " · " .. progress.kind .. " in progress" .. steps

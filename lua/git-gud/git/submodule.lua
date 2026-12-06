@@ -22,6 +22,14 @@ local function valid_path(path)
     and path:sub(1, 1) ~= "/"
     and not path:find "[%c]"
     and not path:find("..", 1, true)
+    and not (function()
+      -- No component may be `.git` (any case): that would write into the repository's own metadata.
+      for part in path:gmatch "[^/]+" do
+        if part:lower() == ".git" then
+          return true
+        end
+      end
+    end)()
 end
 
 --- @class GitGudSubmodule
@@ -140,8 +148,29 @@ function M.remove(dir, path)
   local moddir = gd .. "/modules/" .. s.name
   if sub then
     need(not u.dirty(sub), s.path .. " has local changes: commit or discard them first")
-    local lost = u.sys(sub, nil, "rev-list", "--count", "HEAD", "--not", "--remotes").stdout
-    need(vim.trim(lost) == "0", s.path .. " has commits that are on no remote: push them first")
+  end
+  -- Deleting .git/modules/<name> destroys its stash and every local branch and tag too.
+  local function inside(...)
+    if sub then
+      return u.sys(sub, nil, ...)
+    end
+    return u.sys(dir, nil, "--git-dir=" .. moddir, ...)
+  end
+  if sub or vim.uv.fs_stat(moddir) then
+    need(
+      inside("rev-parse", "--verify", "--quiet", "refs/stash").code ~= 0,
+      s.path .. " has stashed work that removing it would delete: apply or drop the stash first"
+    )
+    local lost =
+      tonumber(vim.trim(inside("rev-list", "--count", "HEAD", "--branches", "--tags", "--not", "--remotes").stdout))
+    need(
+      lost == 0,
+      ("%s has %s local commit%s on no remote (HEAD, branches or tags) that removing it would delete: push them first"):format(
+        s.path,
+        tostring(lost),
+        lost == 1 and "" or "s"
+      )
+    )
   end
   -- A dry run first: git rm names every reason it would refuse before anything is deinitialized.
   u.run(dir, "rm", "-n", "--", s.path)

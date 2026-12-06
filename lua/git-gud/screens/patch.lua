@@ -449,6 +449,11 @@ function M.files(ctx, row)
             end
             ctx.apply("patch_remove", nil, { sig = patch.signature(ctx.dir) }, "remove file changes from the commit")
             patch.reset(ctx.dir)
+            -- The commit was rewritten: this window still names the old hash, so close it.
+            local still_there = git.run(ctx.dir, "merge-base", "--is-ancestor", oid, "HEAD").code == 0
+            if not still_there and handle:is_open() then
+              handle:close "select"
+            end
           end
         )
       end

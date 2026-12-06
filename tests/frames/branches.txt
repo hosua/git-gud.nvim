@@ -15,4 +15,4 @@
 │                                                     │                                            │
 │                                                     │                                            │
 │                                                     │                                            │
-╰──────── ⏎ select  . row actions  : palette  <C-r> refresh  + new branch at ref  q close ─────────╯
+╰─────── ⏎ select  . row actions  : palette  + new branch at ref  r rename branch  q close ────────╯

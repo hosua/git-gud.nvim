@@ -215,8 +215,11 @@ end
 function HANDLERS.operation(ctx)
   local ui = require "opentui.ui"
   local progress = require("git-gud.git.util").progress(ctx.dir)
-  if not progress then
-    return ui.toast("Nothing is in progress", { level = "info" })
+  if not progress or progress.kind == "bisect" then
+    return ui.toast(
+      progress and "A bisect is running: use b to mark or reset it" or "Nothing is in progress",
+      { level = "info" }
+    )
   end
   local rows = { { id = "continue", label = "continue the " .. progress.kind } }
   if progress.kind ~= "merge" then

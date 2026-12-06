@@ -15,4 +15,4 @@
 │                                                     │                                            │
 │                                                     │                                            │
 │                                                     │                                            │
-╰──── ⏎ select  . row actions  : palette  <C-r> refresh  + stash changes  P pop stash  q close ────╯
+╰──── ⏎ select  . row actions  : palette  + stash changes  P pop stash  d drop stash  q close ─────╯

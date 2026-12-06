@@ -61,6 +61,9 @@ end
 local function ready(dir)
   need(git.has_commits(dir), "No commits yet")
   local p = u.progress(dir)
+  if p and p.kind == "bisect" then
+    p = nil
+  end
   need(not p, ("A %s is in progress: continue or abort it first"):format(p and p.kind or ""))
   need(not changed(dir), "Commit or stash local changes first: bisecting checks out other commits")
 end
