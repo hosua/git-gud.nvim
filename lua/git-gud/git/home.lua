@@ -5,7 +5,22 @@ local reflog = require "git-gud.git.reflog"
 local remote = require "git-gud.git.remote"
 local rebase = require "git-gud.git.rebase"
 local conflict = require "git-gud.git.conflict"
+local bisect = require "git-gud.git.bisect"
+local worktree = require "git-gud.git.worktree"
+local submodule = require "git-gud.git.submodule"
 local M = {}
+
+--- The commit-log filter of each repository (author and/or path), in memory.
+local filters = {}
+function M.filter(dir)
+  return filters[require("git-gud.git.util").gitdir(dir)]
+end
+--- @param f { author?: string, path?: string }|nil nil or empty clears it
+function M.set_filter(dir, f)
+  local key = require("git-gud.git.util").gitdir(dir)
+  local a, p = f and vim.trim(f.author or "") or "", f and vim.trim(f.path or "") or ""
+  filters[key] = (a ~= "" or p ~= "") and { author = a ~= "" and a or nil, path = p ~= "" and p or nil } or nil
+end
 
 local u = require "git-gud.git.util"
 local need, run = u.need, u.run
@@ -81,6 +96,9 @@ local function groups()
     stashes = {},
     reflog = {},
     remotes = {},
+    worktrees = {},
+    submodules = {},
+    bisect = {},
     todo = {},
   }
 end
@@ -96,14 +114,32 @@ function M.read(dir)
       M.read_todo(dir, progress, rows)
     end
   end
+  local marks = bisect.state(dir)
   if git.has_commits(dir) then
-    local log = run(
-      dir,
+    local args = {
+      "--literal-pathspecs",
       "log",
       "--max-count=" .. require("git-gud.config").get().log_count,
       "--no-show-signature",
-      "--format=%H%x09%h%x09%ar%x09%an%x09%d%x09%s"
-    )
+      "--format=%H%x09%h%x09%ar%x09%an%x09%d%x09%s",
+    }
+    local filter = M.filter(dir)
+    -- Bisecting checks out older commits; keep the commit marked bad in view.
+    if marks and marks.bad then
+      vim.list_extend(args, { "HEAD", marks.bad })
+    end
+    if filter and filter.author then
+      vim.list_extend(args, { "--fixed-strings", "--regexp-ignore-case", "--author=" .. filter.author })
+    end
+    if filter and filter.path then
+      vim.list_extend(args, { "--", filter.path })
+    end
+    local log = run(dir, unpack(args))
+    if filter then
+      header = header
+        .. " · log filtered by "
+        .. table.concat({ filter.author and "author" or nil, filter.path and "path" or nil }, " and ")
+    end
     for line in log:gmatch "[^\n]+" do
       local oid, short, age, author, refs, subject = line:match "^(%x+)\t(%x+)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t(.*)$"
       add(rows, "commits", short .. " " .. subject, author .. " · " .. age .. refs, oid, oid)
@@ -137,6 +173,46 @@ function M.read(dir)
   end
   for _, r in ipairs(remote.list(dir)) do
     add(rows, "remotes", r.name, r.url, nil, r.name)
+  end
+  for _, w in ipairs(worktree.list(dir)) do
+    add(rows, "worktrees", w.path, nil, w.head, nil, w.current and "ok" or (w.prunable and "warn" or nil))
+    local row = rows.worktrees[#rows.worktrees]
+    row.label =
+      vim.fn.strtrans(vim.fn.fnamemodify(w.path, ":t") .. (w.branch and (" [" .. w.branch .. "]") or " [detached]"))
+    row.hint = vim.fn.strtrans(
+      (w.main and "main · " or "")
+        .. (w.current and "current · " or "")
+        .. (w.locked and "locked · " or "")
+        .. (w.prunable and "missing · " or "")
+        .. w.path
+    )
+  end
+  for _, s in ipairs(submodule.list(dir)) do
+    add(rows, "submodules", s.path, s.state .. " · " .. s.url, s.oid, nil, s.state ~= "ok" and "warn" or nil)
+  end
+  if marks then
+    header = header .. " · bisecting"
+    for _, group in ipairs { "commits", "reflog" } do
+      for _, row in ipairs(rows[group]) do
+        local kind = bisect.mark_of(marks, row.data.oid)
+        if kind then
+          row.hint = (kind == "skip" and "skipped" or kind) .. " · " .. row.hint
+          row.hl = ({ bad = "danger", good = "ok", skip = "warn" })[kind]
+        end
+      end
+    end
+    for _, m in ipairs(bisect.log(dir)) do
+      local subject = git.line(dir, "log", "-1", "--format=%s", m.oid)
+      add(
+        rows,
+        "bisect",
+        m.kind .. " " .. m.oid:sub(1, 7) .. " " .. subject,
+        "marked " .. m.kind,
+        m.oid,
+        m.oid,
+        ({ bad = "danger", good = "ok", skip = "warn" })[m.kind]
+      )
+    end
   end
   local copied = {}
   for _, oid in ipairs(rebase.copied(dir)) do
@@ -400,6 +476,10 @@ end
 EXT.remote_fetch = function(dir, row)
   remote_row(dir, row)
   return remote.fetch(dir, row.name)
+end
+
+for name, fn in pairs(require("git-gud.git.extra").handlers { in_groups = in_groups, verify_ref = verify_ref }) do
+  EXT[name] = fn
 end
 
 function M.apply(dir, action, row, opts)
