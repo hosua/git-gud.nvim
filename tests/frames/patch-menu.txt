@@ -1,0 +1,18 @@
+╭────────────────────────────── Patch · 1 file, 1 line from eb71d3b ───────────────────────────────╮
+│▾ Choices  (9)                                                                                    │
+│  • apply                         to the working tree                                             │
+│  • apply in reverse              undo it in the working tree                                     │
+│  • copy patch to clipboard                                                                       │
+│  • remove from commit            rewrites eb71d3b and the commits above it                       │
+│  • move to index                 out of the commit and into the working tree                     │
+│  • move into new commit          right above eb71d3b                                             │
+│  • move into new commit before…  pick an older commit                                            │
+│  • move to selected commit…      pick an older commit                                            │
+│  • reset patch                   forget every picked change                                      │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+╰── j/k move  J/K header  ⏎ select  / filter  l/h open/close  ⇥/za fold  zR/zM all  q/Esc close ───╯

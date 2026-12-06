@@ -15,4 +15,4 @@
 │                                                        │                                         │
 │                                                        │                                         │
 │                                                        │                                         │
-╰─────────────────── ⏎ select  . row actions  : palette  <C-r> refresh  q close ───────────────────╯
+╰─────── ⏎ select  . row actions  : palette  C copy commit (mark for cherry-pick)  q close ────────╯

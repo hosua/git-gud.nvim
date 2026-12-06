@@ -129,6 +129,26 @@ describe("OpenTUI Home frames", function()
       home.apply(dir, "drop", find("commits", "initial revision"))
       snapshot { "rebase-conflict" }
       home.apply(dir, "op", nil, { op = "abort" })
+      -- phase 2c: the patch screens and the bisect menu
+      local P = require "git-gud.git.patch"
+      local screens = require "git-gud.screens.patch"
+      local main_rev = find("commits", "main revision")
+      P.toggle_file(dir, main_rev.oid, "fixture")
+      screen("commit-files", function()
+        screens.files(ctx_for(), main_rev)
+      end)
+      P.reset(dir)
+      P.toggle_lines(dir, main_rev.oid, "fixture", { { 1, 2 } })
+      screen("patch-builder", function()
+        screens.builder(ctx_for(), main_rev.oid, "fixture")
+      end)
+      screen("patch-menu", function()
+        screens.menu(ctx_for())
+      end)
+      P.reset(dir)
+      screen("bisect-menu", function()
+        require("git-gud.screens.ops").run("bisect", ctx_for(), { desc = "bisect: start, mark or reset" }, main_rev)
+      end)
     end)
     ui.tabs = real_tabs
     vim.cmd.cd(old)

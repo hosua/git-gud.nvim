@@ -8,12 +8,16 @@ local M = {}
 
 local TABS = {
   { "status", "Status", "file_diff", { "staged", "unstaged", "untracked", "conflicts" } },
-  { "log", "Log", "show", { "commits" } },
+  { "log", "Log", "commit_files", { "commits" } },
   { "branches", "Branches", "switch", { "local_refs", "remote_refs", "tags" } },
   { "stash", "Stash", "stash_apply", { "stashes" } },
   { "reflog", "Reflog", "checkout", { "reflog" } },
-  { "repo", "Repo", "remote_branches", { "remotes" } },
+  { "repo", "Repo", "remote_branches", { "remotes", "worktrees", "submodules", "bisect" } },
 }
+-- What ⏎ does on a row of each group when it is not the tab's default.
+local ENTER = { worktrees = "worktree_switch", submodules = "submodule_enter", bisect = "bisect" }
+-- Lists that narrow as you type with `/`. The Log keeps `/` as find (lazygit's own split).
+local FILTER_TABS = { status = true, branches = true, stash = true, reflog = true, repo = true }
 local TITLES = {
   staged = "Staged",
   unstaged = "Unstaged",
@@ -26,6 +30,9 @@ local TITLES = {
   stashes = "Stashes",
   reflog = "HEAD reflog",
   remotes = "Remotes",
+  worktrees = "Worktrees",
+  submodules = "Submodules",
+  bisect = "Bisect marks",
 }
 
 local RESET_MODES = {
@@ -60,7 +67,18 @@ local function preview(dir, data, label)
     args = { "stash", "show", "-p", "--include-untracked", data.oid }
   elseif g == "remotes" then
     args = { "remote", "show", "-n", "--", data.name }
-  elseif g == "reflog" or g == "todo" then
+  elseif g == "worktrees" then
+    local lines = { data.name, "" }
+    local res = git.run(dir, "log", "-5", "--format=%h %s (%ar)", data.oid)
+    vim.list_extend(lines, vim.split(res.stdout, "\n", { plain = true, trimempty = true }))
+    return { diff = table.concat(lines, "\n") .. "\n", title = label }
+  elseif g == "submodules" then
+    local res = git.run(dir, "--literal-pathspecs", "submodule", "summary", "--", data.name)
+    return {
+      diff = res.stdout ~= "" and res.stdout or ("Submodule " .. data.name .. " (" .. (data.oid or "") .. ")\n"),
+      title = label,
+    }
+  elseif g == "bisect" or g == "reflog" or g == "todo" then
     args = { "show", "--stat", "--format=fuller", data.oid }
   elseif g == "staged" then
     args = { "diff", "--cached", "--", data.name }
@@ -232,7 +250,7 @@ local function tabs(ctx, snap)
       columns = 1,
       keys = keys(id),
       sections = sections,
-      search = ui.features.search or nil,
+      search = (FILTER_TABS[id] and ui.features.search_filter and "filter") or ui.features.search or nil,
       preview = {
         position = "right",
         on_preview = function(row, cb)
@@ -242,7 +260,7 @@ local function tabs(ctx, snap)
       on_action = action,
       on_select = function(row, event)
         if row and row.data then
-          action("home." .. tab[3], event)
+          action("home." .. (ENTER[row.data.group] or tab[3]), event)
         end
       end,
     }
@@ -257,17 +275,20 @@ local function tabs(ctx, snap)
   return result
 end
 
-function M.open(screen)
+--- @param screen string|nil tab id, "palette" or "commit"
+--- @param dir string|nil a repository root to open instead of the current buffer's
+--- @param parent string|nil the repository this one was entered from (a submodule)
+function M.open(screen, dir, parent)
   local loaded, ui = pcall(require, "opentui.ui")
   if not loaded or not ui.features or not ui.features.tabs then
     return require("git-gud.ui").error_popup "Git Home needs opentui.nvim with tabs support."
   end
-  local cwd = git.repo_cwd()
+  local cwd = dir or git.repo_cwd()
   local root = git.run(cwd, "rev-parse", "--show-toplevel")
   if root.code ~= 0 then
     return ui.notice("Not inside a Git worktree", { level = "warn" })
   end
-  local ctx = { dir = root.stdout:gsub("\n$", ""), ask = ask }
+  local ctx = { dir = root.stdout:gsub("\n$", ""), ask = ask, parent = parent }
   local snap = repo.read(ctx.dir)
   local after_close
   ctx.leave = function(fn)
@@ -295,15 +316,37 @@ function M.open(screen)
   end
   -- A dialog or list that was open over Home closes and Neovim may hand focus
   -- to the editor underneath; Home must keep the keyboard (rule 07, Modal).
+  -- Windows opened over Home (files, builder, menus) form a stack. Closing one
+  -- returns the keyboard to the one below it, all the way back to Home.
+  ctx.stack = {}
+  ctx.push = function(h)
+    ctx.stack[#ctx.stack + 1] = h
+  end
+  ctx.pop = function(h)
+    for i = #ctx.stack, 1, -1 do
+      if ctx.stack[i] == h then
+        table.remove(ctx.stack, i)
+        return
+      end
+    end
+  end
   local function refocus()
     -- Deferred: the dialog's own close hands focus back after on_close runs.
     vim.defer_fn(function()
-      if ctx.handle and ctx.handle:is_open() and ctx.handle.focus then
-        ctx.handle:focus()
+      local target = ctx.handle
+      for i = #ctx.stack, 1, -1 do
+        if ctx.stack[i]:is_open() then
+          target = ctx.stack[i]
+          break
+        end
+      end
+      if target and target:is_open() and target.focus and ctx.handle and ctx.handle:is_open() then
+        target:focus()
       end
     end, 120)
   end
   ctx.refocus = refocus
+  palette.current = ctx
   ctx.apply = function(id, row, opts, label)
     local success, out = pcall(repo.apply, ctx.dir, id, row, opts)
     ctx.refresh()

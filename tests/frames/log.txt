@@ -15,4 +15,4 @@
 │                                                        │                                         │
 │                                                        │                                         │
 │                                                        │                                         │
-╰───────── ⏎ select  . row actions  : palette  <C-r> refresh  i rebase from here  q close ─────────╯
+╰──── ⏎ select  . row actions  : palette  i rebase from here  r reword commit message  q close ────╯
