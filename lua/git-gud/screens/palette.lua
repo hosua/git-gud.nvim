@@ -15,7 +15,7 @@ function M.pick(title, rows, select)
     id = "git-gud.pick-action",
     title = title,
     columns = 1,
-    search = ui.features.search or nil,
+    search = (ui.features.search_filter and "filter") or ui.features.search or nil,
     esc = ui.features.esc and "close" or nil,
     start = ui.features.start and rows[1].id or nil,
     sections = { { id = "choices", title = "Choices", rows = rows } },

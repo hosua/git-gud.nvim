@@ -51,11 +51,18 @@ function M.mark_of(state, oid)
   end
 end
 
+--- Tracked changes only: bisecting back past a commit that added a folder leaves
+--- that folder behind as untracked, and git itself refuses if a checkout would overwrite one.
+local function changed(dir)
+  local res = u.sys(dir, nil, "status", "--porcelain=v1", "-z", "--no-renames", "-uno")
+  return res.code ~= 0 or res.stdout ~= ""
+end
+
 local function ready(dir)
   need(git.has_commits(dir), "No commits yet")
   local p = u.progress(dir)
   need(not p, ("A %s is in progress: continue or abort it first"):format(p and p.kind or ""))
-  need(not u.dirty(dir), "Commit or stash local changes first: bisecting checks out other commits")
+  need(not changed(dir), "Commit or stash local changes first: bisecting checks out other commits")
 end
 
 --- @return { out: string, found: boolean }
@@ -84,7 +91,7 @@ end
 --- Stop and return to where the bisect began.
 function M.reset(dir)
   need(M.state(dir), "No bisect is running")
-  need(not u.dirty(dir), "Commit or stash local changes first")
+  need(not changed(dir), "Commit or stash local changes first")
   return run(dir, "bisect", "reset")
 end
 

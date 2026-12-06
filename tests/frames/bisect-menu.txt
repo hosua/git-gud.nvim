@@ -15,4 +15,4 @@
 │                                                                                                  │
 │                                                                                                  │
 │                                                                                                  │
-╰── j/k move  J/K header  ⏎ select  / search  l/h open/close  ⇥/za fold  zR/zM all  q/Esc close ───╯
+╰── j/k move  J/K header  ⏎ select  / filter  l/h open/close  ⇥/za fold  zR/zM all  q/Esc close ───╯
