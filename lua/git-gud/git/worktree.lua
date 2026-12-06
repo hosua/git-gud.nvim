@@ -60,8 +60,10 @@ end
 local function valid_path(dir, path)
   need(type(path) == "string" and vim.trim(path) ~= "", "Write a path for the new worktree")
   need(not path:find "[%c]" and path:sub(1, 1) ~= "-", "Invalid worktree path")
-  local abs = path:sub(1, 1) == "/" and path or (vim.fs.dirname(dir) .. "/" .. path)
-  abs = vim.fs.normalize(abs)
+  -- A relative path starts at the repository root, so "../name" is a sibling folder.
+  local abs = vim.fs.normalize(path:sub(1, 1) == "/" and path or (dir .. "/" .. path))
+  local inside = vim.uv.fs_realpath(dir) or dir
+  need(abs ~= inside and abs:sub(1, #dir + 1) ~= dir .. "/", "A worktree cannot live inside the repository folder")
   need(not vim.uv.fs_stat(abs), "That path already exists")
   need(vim.uv.fs_stat(vim.fs.dirname(abs)), "The parent folder does not exist")
   return abs

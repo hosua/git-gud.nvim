@@ -19,7 +19,19 @@ end
 function M.set_filter(dir, f)
   local key = require("git-gud.git.util").gitdir(dir)
   local a, p = f and vim.trim(f.author or "") or "", f and vim.trim(f.path or "") or ""
-  filters[key] = (a ~= "" or p ~= "") and { author = a ~= "" and a or nil, path = p ~= "" and p or nil } or nil
+  if a == "" and p == "" then
+    filters[key] = nil
+    return
+  end
+  -- Try it before keeping it: a path outside the repository would break every refresh.
+  local args = { "--literal-pathspecs", "log", "-1", "--format=%H", "--fixed-strings" }
+  if a ~= "" then
+    args[#args + 1] = "--author=" .. a
+  end
+  vim.list_extend(args, { "--", p ~= "" and p or "." })
+  local res = require("git-gud.git.util").sys(dir, nil, unpack(args))
+  require("git-gud.git.util").need(res.code == 0, require("git-gud.git.util").failure(res))
+  filters[key] = { author = a ~= "" and a or nil, path = p ~= "" and p or nil }
 end
 
 local u = require "git-gud.git.util"
@@ -136,9 +148,10 @@ function M.read(dir)
     end
     local log = run(dir, unpack(args))
     if filter then
-      header = header
-        .. " · log filtered by "
-        .. table.concat({ filter.author and "author" or nil, filter.path and "path" or nil }, " and ")
+      local what = {}
+      what[#what + 1] = filter.author and "author" or nil
+      what[#what + 1] = filter.path and "path" or nil
+      header = header .. " · log filtered by " .. table.concat(what, " and ")
     end
     for line in log:gmatch "[^\n]+" do
       local oid, short, age, author, refs, subject = line:match "^(%x+)\t(%x+)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t(.*)$"
