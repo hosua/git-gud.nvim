@@ -271,6 +271,7 @@ function M.register()
     "commit_files.checkout",
     "commit_files.discard",
     "commit_files.edit",
+    "commit_files.open_file",
     "commit_files.filter_the_current_view_by_text",
   })
   home("bisect", { "log", "branches", "reflog" }, "bisect: start, mark or reset", "b", refs, {
@@ -339,6 +340,14 @@ function M.register()
     nil,
     nil,
     { "global_keybindings.view_filter_options" }
+  )
+  home(
+    "filter_status",
+    "status",
+    "show only staged, unstaged, tracked or untracked files",
+    nil,
+    nil,
+    { "files.filter_files_by_status" }
   )
   home("filter_text", "all", "narrow a list by text (press / in it)", nil, nil, {
     "files.filter_the_current_view_by_text",

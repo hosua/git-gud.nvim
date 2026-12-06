@@ -10,6 +10,25 @@ local worktree = require "git-gud.git.worktree"
 local submodule = require "git-gud.git.submodule"
 local M = {}
 
+--- Which file groups Status shows, per repository ("all" when unset).
+local status_modes = {
+  all = { "staged", "unstaged", "untracked", "conflicts" },
+  staged = { "staged" },
+  unstaged = { "unstaged" },
+  untracked = { "untracked" },
+  tracked = { "staged", "unstaged", "conflicts" },
+  conflicts = { "conflicts" },
+}
+local status_filters = {}
+M.STATUS_MODES = { "all", "staged", "unstaged", "tracked", "untracked", "conflicts" }
+function M.status_filter(dir)
+  return status_filters[require("git-gud.git.util").gitdir(dir)] or "all"
+end
+function M.set_status_filter(dir, mode)
+  require("git-gud.git.util").need(status_modes[mode], "Unknown file filter")
+  status_filters[require("git-gud.git.util").gitdir(dir)] = mode ~= "all" and mode or nil
+end
+
 --- The commit-log filter of each repository (author and/or path), in memory.
 local filters = {}
 function M.filter(dir)
@@ -118,6 +137,15 @@ end
 function M.read(dir)
   local rows = groups()
   local header = files(dir, rows)
+  local mode = M.status_filter(dir)
+  if mode ~= "all" then
+    for _, group in ipairs(status_modes.all) do
+      if not vim.tbl_contains(status_modes[mode], group) then
+        rows[group] = {}
+      end
+    end
+    header = header .. " · showing " .. mode .. " files"
+  end
   local progress = u.progress(dir)
   if progress then
     local steps = progress.step and progress.total and (" (%d/%d)"):format(progress.step, progress.total) or ""
