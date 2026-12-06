@@ -145,7 +145,7 @@ describe("worktrees", function()
   it("adds a worktree on a new branch, lists it and removes it", function()
     local root, d = root_with()
     local head = git(d, "rev-parse", "HEAD")
-    W.add(d, { path = "wt-one", branch = "feature", base = head })
+    W.add(d, { path = "../wt-one", branch = "feature", base = head })
     local list = W.list(d)
     eq(2, #list)
     ok(list[1].main and list[1].current)
@@ -160,14 +160,14 @@ describe("worktrees", function()
 
   it("adds a detached worktree when no branch is given", function()
     local _, d = root_with()
-    W.add(d, { path = "wt-d", base = git(d, "rev-parse", "HEAD") })
+    W.add(d, { path = "../wt-d", base = git(d, "rev-parse", "HEAD") })
     ok(W.list(d)[2].detached)
   end)
 
   it("refuses removal with changes, untracked files, a lock, the main or current worktree", function()
     local root, d = root_with()
     local head = git(d, "rev-parse", "HEAD")
-    W.add(d, { path = "wt-a", branch = "a", base = head })
+    W.add(d, { path = "../wt-a", branch = "a", base = head })
     local wt = root .. "/wt-a"
     local before = state(d)
     write(wt .. "/a.txt", "changed\n")
@@ -196,15 +196,17 @@ describe("worktrees", function()
     local before = state(d)
     for _, case in ipairs {
       { path = "", base = head },
+      { path = "inside", base = head },
+      { path = "./sub/x", base = head },
       { path = "-x", base = head },
       { path = "has\nnewline", base = head },
       { path = root .. "/main", base = head },
-      { path = "ok-path", branch = "-bad", base = head },
-      { path = "ok-path", branch = "bad name", base = head },
-      { path = "ok-path", branch = "main", base = head },
-      { path = "ok-path", base = "deadbeef" },
-      { path = "ok-path", base = "--detach" },
-      { path = "missing/parent/x", base = head },
+      { path = "../ok-path", branch = "-bad", base = head },
+      { path = "../ok-path", branch = "bad name", base = head },
+      { path = "../ok-path", branch = "main", base = head },
+      { path = "../ok-path", base = "deadbeef" },
+      { path = "../ok-path", base = "--detach" },
+      { path = "../missing/parent/x", base = head },
     } do
       ok(fails(W.add, d, case), vim.inspect(case))
     end
@@ -214,7 +216,7 @@ describe("worktrees", function()
 
   it("Home lists worktrees as rows", function()
     local root, d = root_with()
-    W.add(d, { path = "wt-h", branch = "h", base = git(d, "rev-parse", "HEAD") })
+    W.add(d, { path = "../wt-h", branch = "h", base = git(d, "rev-parse", "HEAD") })
     local rows = H.read(d).rows.worktrees
     eq(2, #rows)
     eq(root .. "/wt-h", rows[2].data.name)

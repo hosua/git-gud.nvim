@@ -109,7 +109,9 @@ function M.set_url(dir, path, url)
   local s = M.entry(dir, path)
   need(valid_url(url), "Invalid submodule URL")
   u.run(dir, "submodule", "set-url", "--", s.path, url)
-  return u.run(dir, "submodule", "sync", "--", s.path)
+  u.run(dir, "submodule", "sync", "--", s.path)
+  -- Staged like `submodule add` does, so a later removal is not refused for an unstaged .gitmodules.
+  return u.run(dir, "add", "--", ".gitmodules")
 end
 
 function M.add(dir, url, path)
