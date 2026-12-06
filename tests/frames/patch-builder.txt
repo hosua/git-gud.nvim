@@ -15,4 +15,4 @@
 │                                                                                                  │
 │                                                                                                  │
 │                                                                                                  │
-╰───── j/k move  ⏎ pick line  ␣ pick line  a pick hunk  A pick file  <C-p> patch  q/Esc close ─────╯
+╰───── j/k move  J/K header  ␣ pick line  a pick hunk  A pick file  <C-p> patch  q/Esc close ──────╯

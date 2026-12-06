@@ -251,18 +251,12 @@ function M.builder(ctx, oid, path)
     esc = ui().features.esc and "close" or nil,
     start = ui().features.start and first or nil,
     sections = line_rows(file, oid, ctx.dir),
-    select_desc = ui().features.select_desc and "pick line" or nil,
     keys = {
       { key = "<Space>", desc = "pick line", action = "line", priority = 1 },
       { key = "a", desc = "pick hunk", action = "hunk", priority = 1 },
       { key = "A", desc = "pick file", action = "file", priority = 2 },
       { key = "<C-p>", desc = "patch", action = "menu", priority = 2 },
     },
-    on_select = function(row)
-      if row and row.data and row.data.change then
-        toggle { { row.data.hunk, row.data.line } }
-      end
-    end,
     on_action = function(action, event)
       local data = event.row and event.row.data
       if action == "menu" then
