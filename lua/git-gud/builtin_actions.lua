@@ -261,7 +261,7 @@ function M.register()
   end
   table.insert(patch_ids, "global_keybindings.view_custom_patch_options")
   home("patch_menu", "all", "custom patch: apply, move or copy", "<C-p>", nil, patch_ids)
-  home("commit_files", both, "files of the commit (build a patch)", "F", history, {
+  home("commit_files", both, "files of the commit (build a patch)", nil, history, {
     "commits.view_files",
     "commit_files.toggle_file_included_in_patch",
     "commit_files.toggle_all_files",

@@ -8,7 +8,7 @@ local M = {}
 
 local TABS = {
   { "status", "Status", "file_diff", { "staged", "unstaged", "untracked", "conflicts" } },
-  { "log", "Log", "show", { "commits" } },
+  { "log", "Log", "commit_files", { "commits" } },
   { "branches", "Branches", "switch", { "local_refs", "remote_refs", "tags" } },
   { "stash", "Stash", "stash_apply", { "stashes" } },
   { "reflog", "Reflog", "checkout", { "reflog" } },
@@ -316,15 +316,37 @@ function M.open(screen, dir, parent)
   end
   -- A dialog or list that was open over Home closes and Neovim may hand focus
   -- to the editor underneath; Home must keep the keyboard (rule 07, Modal).
+  -- Windows opened over Home (files, builder, menus) form a stack. Closing one
+  -- returns the keyboard to the one below it, all the way back to Home.
+  ctx.stack = {}
+  ctx.push = function(h)
+    ctx.stack[#ctx.stack + 1] = h
+  end
+  ctx.pop = function(h)
+    for i = #ctx.stack, 1, -1 do
+      if ctx.stack[i] == h then
+        table.remove(ctx.stack, i)
+        return
+      end
+    end
+  end
   local function refocus()
     -- Deferred: the dialog's own close hands focus back after on_close runs.
     vim.defer_fn(function()
-      if ctx.handle and ctx.handle:is_open() and ctx.handle.focus then
-        ctx.handle:focus()
+      local target = ctx.handle
+      for i = #ctx.stack, 1, -1 do
+        if ctx.stack[i]:is_open() then
+          target = ctx.stack[i]
+          break
+        end
+      end
+      if target and target:is_open() and target.focus and ctx.handle and ctx.handle:is_open() then
+        target:focus()
       end
     end, 120)
   end
   ctx.refocus = refocus
+  palette.current = ctx
   ctx.apply = function(id, row, opts, label)
     local success, out = pcall(repo.apply, ctx.dir, id, row, opts)
     ctx.refresh()

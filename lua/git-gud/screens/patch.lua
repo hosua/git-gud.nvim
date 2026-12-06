@@ -67,7 +67,7 @@ function M.menu(ctx)
   local s = patch.summary(ctx.dir)
   if not s then
     return ui().notice(
-      "No patch yet.\nOpen a commit's files (F in the Log), then ␣ picks a file or ⏎ picks hunks and lines.",
+      "No patch yet.\nOpen a commit's files (⏎ in the Log), then ␣ picks a file or ⏎ picks hunks and lines.",
       { level = "info", wait = true, on_close = ctx.refocus }
     )
   end
@@ -260,6 +260,12 @@ function M.builder(ctx, oid, path, on_change)
       { key = "A", desc = "pick file", action = "file", priority = 2 },
       { key = "<C-p>", desc = "patch", action = "menu", priority = 2 },
     },
+    on_close = function()
+      if ctx.pop then
+        ctx.pop(handle)
+        ctx.refocus()
+      end
+    end,
     on_action = function(action, event)
       local data = event.row and event.row.data
       if action == "menu" then
@@ -284,6 +290,9 @@ function M.builder(ctx, oid, path, on_change)
       end
     end,
   }
+  if ctx.push then
+    ctx.push(handle)
+  end
   return handle
 end
 
@@ -347,6 +356,7 @@ function M.files(ctx, row)
       { key = "<Space>", desc = "pick file", action = "toggle", priority = 1 },
       { key = "a", desc = "pick all", action = "all", priority = 2 },
       { key = "<C-p>", desc = "patch", action = "menu", priority = 1 },
+      { key = "v", desc = "review the whole commit", action = "review", priority = 2 },
       { key = "y", desc = "copy path", action = "copy", priority = 3 },
       { key = "e", desc = "edit", action = "edit", priority = 3 },
       { key = "o", desc = "open in default application", action = "open", priority = 3 },
@@ -367,6 +377,12 @@ function M.files(ctx, row)
         end
       end,
     },
+    on_close = function()
+      if ctx.pop then
+        ctx.pop(handle)
+        ctx.refocus()
+      end
+    end,
     on_select = function(r)
       if r and r.data then
         M.builder(ctx, oid, r.data.path, render)
@@ -388,6 +404,9 @@ function M.files(ctx, row)
         vim.fn.setreg('"', data.path)
         vim.fn.setreg("+", data.path)
         ui().toast("Copied " .. vim.fn.strtrans(data.path), { level = "ok" })
+      elseif action == "review" then
+        handle:close "select"
+        require("git-gud.screens.home").dispatch("show", vim.tbl_extend("force", ctx, { row = row }))
       elseif action == "open" then
         local path = ctx.dir .. "/" .. data.path
         if not vim.uv.fs_stat(path) then
@@ -435,6 +454,9 @@ function M.files(ctx, row)
       end
     end,
   }
+  if ctx.push then
+    ctx.push(handle)
+  end
   return handle
 end
 

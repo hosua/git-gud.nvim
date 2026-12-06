@@ -122,7 +122,7 @@ for theme in catppuccin ashes one_light; do
     set_theme "$theme"
     open_home
     smoke_keys 2; expect_soon 'edit b and add e'
-    smoke_keys j j j; smoke_keys F; expect_soon 'Files ·'; contrast "$theme commit files" "Files ·"
+    smoke_keys j j j; smoke_keys Enter; expect_soon 'Files ·'; contrast "$theme commit files" "Files ·"
     smoke_keys Space; sleep 0.5; expect '1 file'
     smoke_keys Enter; expect_soon 'Pick changes'; contrast "$theme builder" "Pick changes"
     smoke_keys Space; smoke_keys C-p; expect_soon 'Patch ·'; contrast "$theme patch menu" "Patch ·"
@@ -135,7 +135,7 @@ done
 scn_B() {
 scenario "B. build a patch from one file and remove it from its commit: exactly that file leaves"
 open_home; smoke_keys 2; expect_soon 'edit b and add e'
-smoke_keys j j j; smoke_keys F; expect_soon 'Files ·'
+smoke_keys j j j; smoke_keys Enter; expect_soon 'Files ·'
 smoke_keys j; smoke_keys Space; sleep 0.5
 before=$(log_subjects); files_before=$(git show --stat --format= HEAD~2 | head -n 5)
 smoke_keys C-p; expect_soon 'Patch ·'
