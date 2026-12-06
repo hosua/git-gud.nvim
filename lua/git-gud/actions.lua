@@ -24,6 +24,20 @@ function M.register(id, fn, meta)
   table.insert(order, id)
 end
 
+--- Remove an action (custom commands are re-registered when the config changes).
+--- @param id string
+function M.unregister(id)
+  if actions[id] then
+    actions[id] = nil
+    for i, v in ipairs(order) do
+      if v == id then
+        table.remove(order, i)
+        break
+      end
+    end
+  end
+end
+
 local function ensure()
   if not builtins_loaded then
     builtins_loaded = true

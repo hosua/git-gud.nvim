@@ -528,6 +528,15 @@ describe("phase 2c: submodules from Home", function()
       ok(rec.dialog and rec.dialog.danger)
       rec.dialog.on_choice "n"
       eq("ok", require("git-gud.git.submodule").list(d)[1].state)
+      -- freshly added and still staged: git refuses to remove it without force, and so do we
+      rec.key("repo", "submodule_remove", row)
+      rec.dialog.on_choice "y"
+      vim.wait(500, function()
+        return #rec.notices > 0
+      end)
+      ok(rec.notices[#rec.notices].msg:find("staged in the index", 1, true), vim.inspect(rec.notices))
+      eq(2, #require("git-gud.git.submodule").list(d))
+      git(d, "commit", "-qm", "two")
       rec.key("repo", "submodule_remove", row)
       ok(rec.dialog and rec.dialog.danger)
       rec.dialog.on_choice "y"

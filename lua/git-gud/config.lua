@@ -81,6 +81,10 @@ function M.resolve(opts)
   local unknown = unknown_keys(opts, M.defaults, "", {})
   resolved = vim.tbl_deep_extend("force", vim.deepcopy(M.defaults), opts)
   validate(resolved)
+  if package.loaded["git-gud.builtin_actions"] and package.loaded["git-gud.actions"] then
+    -- the registry is already built: only the custom commands depend on the config
+    require("git-gud.builtin_actions").sync_custom()
+  end
   if #unknown > 0 then
     vim.notify("git-gud.vim: unknown config key(s): " .. table.concat(unknown, ", "), vim.log.levels.WARN)
   end
