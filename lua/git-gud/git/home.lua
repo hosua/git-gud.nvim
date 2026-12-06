@@ -177,15 +177,12 @@ function M.read(dir)
   for _, w in ipairs(worktree.list(dir)) do
     add(rows, "worktrees", w.path, nil, w.head, nil, w.current and "ok" or (w.prunable and "warn" or nil))
     local row = rows.worktrees[#rows.worktrees]
-    row.label =
-      vim.fn.strtrans(vim.fn.fnamemodify(w.path, ":t") .. (w.branch and (" [" .. w.branch .. "]") or " [detached]"))
-    row.hint = vim.fn.strtrans(
-      (w.main and "main · " or "")
-        .. (w.current and "current · " or "")
-        .. (w.locked and "locked · " or "")
-        .. (w.prunable and "missing · " or "")
-        .. w.path
-    )
+    -- The path is long and differs per machine: it is in the preview; the row names the branch.
+    row.label = vim.fn.strtrans(w.branch or ("detached " .. w.head:sub(1, 7)))
+    row.hint = (w.main and "main worktree" or "linked")
+      .. (w.current and " · current" or "")
+      .. (w.locked and " · locked" or "")
+      .. (w.prunable and " · folder missing" or "")
   end
   for _, s in ipairs(submodule.list(dir)) do
     add(rows, "submodules", s.path, s.state .. " · " .. s.url, s.oid, nil, s.state ~= "ok" and "warn" or nil)

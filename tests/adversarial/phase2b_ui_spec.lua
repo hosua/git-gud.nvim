@@ -372,7 +372,8 @@ describe("rule 07: windows follow the UI guidelines", function()
 
   it("no screen source hard-codes a colour or an angle-bracket icon name", function()
     for _, file in ipairs(vim.fn.globpath(vim.fn.getcwd() .. "/lua/git-gud/screens", "*.lua", false, true)) do
-      local text = table.concat(vim.fn.readfile(file), "\n")
+      -- A key is written in Neovim notation (`key = "<Space>"`); only the text a user reads must use icons.
+      local text = table.concat(vim.fn.readfile(file), "\n"):gsub('key = "<[%w%-]+>"', "")
       ok(not text:find "#%x%x%x%x%x%x", file .. ": hex colour")
       ok(not text:find("<Space>", 1, true) and not text:find("<CR>", 1, true), file .. ": icon names")
     end

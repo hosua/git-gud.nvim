@@ -223,9 +223,137 @@ function M.register()
   home("remote_fetch", "repo", "fetch remote", "f", remotes, { "remotes.fetch" })
   home("remote_branches", "repo", "show the remote's branches", nil, remotes, { "remotes.view_branches" })
 
+  -- Phase 2c: custom patches, bisect, worktrees, submodules, custom commands, filtering.
+  local refs = { "commits", "reflog", "local_refs", "remote_refs", "tags" }
+  local patch_ids = {}
+  for _, name in ipairs {
+    "select_individual_changes",
+    "apply_the_patch",
+    "apply_it_in_reverse",
+    "remove_it_from_its_original_commit",
+    "move_it_to_the_index",
+    "move_it_to_a_new_commit",
+    "insert_it_as_a_commit_before_the_selected_commit",
+    "move_it_into_an_existing_commit",
+    "copy_patch_contents",
+    "clear_the_patch",
+  } do
+    patch_ids[#patch_ids + 1] = "custom_patch_details." .. name
+  end
+  table.insert(patch_ids, "global_keybindings.view_custom_patch_options")
+  home("patch_menu", "all", "custom patch: apply, move or copy", "<C-p>", nil, patch_ids)
+  home("commit_files", both, "files of the commit (build a patch)", "F", history, {
+    "commits.view_files",
+    "commit_files.toggle_file_included_in_patch",
+    "commit_files.toggle_all_files",
+    "commit_files.focus_file_diff_toggle_directory",
+    "commit_files.copy_path_to_clipboard",
+    "commit_files.copy_to_clipboard",
+    "commit_files.checkout",
+    "commit_files.discard",
+    "commit_files.edit",
+    "commit_files.filter_the_current_view_by_text",
+  })
+  home("bisect", { "log", "branches", "reflog" }, "bisect: start, mark or reset", "b", refs, {
+    "commits.view_bisect_options",
+    "local_branches.view_bisect_options",
+    "remote_branches.view_bisect_options",
+    "reflog.view_bisect_options",
+    "tags.view_bisect_options",
+  })
+  local worktree_bases = { "commits", "reflog", "local_refs", "remote_refs", "tags", "stashes" }
+  home(
+    "worktree_new",
+    { "log", "branches", "reflog", "stash", "repo" },
+    "new worktree from here",
+    "w",
+    worktree_bases,
+    {
+      "worktrees.new_worktree",
+      "commits.new_worktree",
+      "local_branches.new_worktree",
+      "remote_branches.new_worktree",
+      "reflog.new_worktree",
+      "stash.new_worktree",
+      "tags.new_worktree",
+    }
+  )
+  local worktrees, submodules = { "worktrees" }, { "submodules" }
+  home(
+    "worktree_switch",
+    "repo",
+    "switch to the worktree (changes the working directory)",
+    nil,
+    worktrees,
+    { "worktrees.switch" },
+    true
+  )
+  home("worktree_open", "repo", "open the worktree in the editor", nil, worktrees, { "worktrees.open_in_editor" })
+  home("worktree_remove", "repo", "remove the worktree and its metadata", nil, worktrees, { "worktrees.remove" }, true)
+  home("submodule_enter", "repo", "enter the submodule", nil, submodules, { "submodules.enter" })
+  home("submodule_parent", "repo", "back to the parent repository", "<BS>", nil)
+  home("submodule_update", "repo", "fetch and update the submodule", "u", submodules, { "submodules.update" })
+  home("submodule_init", "repo", "initialize the submodule", nil, submodules, { "submodules.initialize" })
+  home(
+    "submodule_bulk",
+    "repo",
+    "all submodules: initialize, update or deinitialize",
+    nil,
+    nil,
+    { "submodules.view_bulk_submodule_options" }
+  )
+  home("submodule_new", "repo", "new submodule", nil, nil, { "submodules.new_submodule" })
+  home("submodule_url", "repo", "change the submodule's URL", nil, submodules, { "submodules.update_submodule_url" })
+  home("submodule_remove", "repo", "remove the submodule", nil, submodules, { "submodules.remove" }, true)
+  home(
+    "submodule_copy",
+    "repo",
+    "copy the submodule's path",
+    nil,
+    submodules,
+    { "submodules.copy_submodule_name_to_clipboard" }
+  )
+  home(
+    "filter_log",
+    "all",
+    "filter the commit log by author or path",
+    nil,
+    nil,
+    { "global_keybindings.view_filter_options" }
+  )
+  home("filter_text", "all", "narrow a list by text (press / in it)", nil, nil, {
+    "files.filter_the_current_view_by_text",
+    "local_branches.filter_the_current_view_by_text",
+    "remote_branches.filter_the_current_view_by_text",
+    "tags.filter_the_current_view_by_text",
+    "stash.filter_the_current_view_by_text",
+    "reflog.filter_the_current_view_by_text",
+    "remotes.filter_the_current_view_by_text",
+    "worktrees.filter_the_current_view_by_text",
+    "submodules.filter_the_current_view_by_text",
+    "menu.filter_the_current_view_by_text",
+  })
+
+  home("custom_commands", "all", "custom commands from your config…", nil, nil, { "configuration.custom_commands" })
+  -- Custom commands from the user's config. They are registered once, when the
+  -- registry loads: changing `custom_commands` takes a restart.
+  local custom = require "git-gud.git.custom"
+  for n, c in ipairs(require("git-gud.config").get().custom_commands or {}) do
+    local where = custom.CONTEXTS[c.context or "global"]
+    local id = "custom_" .. n
+    home(id, where.tab, c.desc, c.key, where.groups, nil, c.confirm)
+    require("git-gud.actions").get("home." .. id).meta.custom = c
+  end
+
   -- Legend order when the window is narrow: the keys used most stay (1),
   -- the rest drop first. The row menu and the palette list everything.
   local priority = {
+    patch_menu = 3,
+    commit_files = 2,
+    bisect = 3,
+    worktree_new = 3,
+    submodule_update = 1,
+    submodule_parent = 3,
     copy = 3,
     checkout = 3,
     revert = 3,

@@ -4,14 +4,14 @@
 │▾ Remotes  (1)                                       │ origin                                     │
 │  • origin  /srv/example.git                         │  Loading…                                  │
 │                                                     │                                            │
+│▾ Worktrees  (1)                                     │                                            │
+│  • main  main worktree · current                    │                                            │
 │                                                     │                                            │
+│▾ Submodules  (0)                                    │                                            │
+│    No items                                         │                                            │
 │                                                     │                                            │
-│                                                     │                                            │
-│                                                     │                                            │
-│                                                     │                                            │
-│                                                     │                                            │
-│                                                     │                                            │
-│                                                     │                                            │
+│▾ Bisect marks  (0)                                  │                                            │
+│    No items                                         │                                            │
 │                                                     │                                            │
 │                                                     │                                            │
 │                                                     │                                            │
