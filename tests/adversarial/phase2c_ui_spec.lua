@@ -626,9 +626,12 @@ describe("phase 2c: status filter and open", function()
     git(d, "add", "c.txt")
     D.with_driver(d, function(rec)
       rec.key("status", "filter_status")
-      eq("all", vim.tbl_filter(function(r)
-        return r.hint == "showing now"
-      end, rec.list.sections[1].rows)[1].id)
+      eq(
+        "all",
+        vim.tbl_filter(function(r)
+          return r.hint == "showing now"
+        end, rec.list.sections[1].rows)[1].id
+      )
       ok(pick(rec, "untracked"))
       tick(rec)
       local snap = H.read(d)
@@ -637,7 +640,10 @@ describe("phase 2c: status filter and open", function()
       ok(snap.header:find("untracked files", 1, true), snap.header)
       -- staging is not limited by the view
       H.apply(d, "stage", grow(d, "untracked", "n.txt"))
-      ok(git(d, "diff", "--cached", "--name-only"):find("n.txt", 1, true), "staged even though the view hides staged files")
+      ok(
+        git(d, "diff", "--cached", "--name-only"):find("n.txt", 1, true),
+        "staged even though the view hides staged files"
+      )
       rec.key("status", "filter_status")
       ok(pick(rec, "all"))
       tick(rec)
