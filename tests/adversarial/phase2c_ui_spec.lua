@@ -685,3 +685,54 @@ describe("phase 2c: status filter and open", function()
     assert(success, err)
   end)
 end)
+
+describe("phase 2c: closing a child window returns the keyboard to its parent", function()
+  local function quit(rec, spec)
+    rec.handles[spec]:close()
+    if spec.on_close then
+      spec.on_close "quit"
+    end
+    vim.wait(400, function()
+      return false
+    end)
+  end
+
+  it("menu -> builder -> files -> Home, one level per close", function()
+    local d = fixture()
+    D.with_driver(d, function(rec)
+      rec.key("log", "commit_files", grow(d, "commits", "c3"))
+      local files = rec.list
+      files.on_select(files.sections[1].rows[2], { handle = rec.handle })
+      local builder = rec.list
+      ok(builder ~= files)
+      builder.on_action("line", { row = builder.sections[1].rows[2], handle = rec.handle })
+      builder.on_action("menu", { handle = rec.handle })
+      local menu = rec.list
+      ok(menu ~= builder and menu.title:find("Patch", 1, true))
+      rec.focus_log = {}
+      quit(rec, menu)
+      eq(rec.handles[builder], rec.focus_log[#rec.focus_log], "the menu hands the keyboard to the builder")
+      quit(rec, builder)
+      eq(rec.handles[files], rec.focus_log[#rec.focus_log], "the builder hands it to the files list")
+      quit(rec, files)
+      eq(rec.handle, rec.focus_log[#rec.focus_log], "the files list hands it back to Home")
+    end)
+  end)
+
+  it("a window that is already gone is never refocused", function()
+    local d = fixture()
+    D.with_driver(d, function(rec)
+      rec.key("log", "commit_files", grow(d, "commits", "c3"))
+      local files = rec.list
+      files.on_select(files.sections[1].rows[2], { handle = rec.handle })
+      local builder = rec.list
+      -- the files list closes first (for example edit): the builder's close must not revive it
+      rec.handles[files]:close()
+      rec.focus_log = {}
+      quit(rec, builder)
+      for _, h in ipairs(rec.focus_log) do
+        ok(h ~= rec.handles[files], "a closed list was focused")
+      end
+    end)
+  end)
+end)
