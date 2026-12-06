@@ -200,7 +200,7 @@ end
 
 --- @param oid string the commit
 --- @param path string a file of it
-function M.builder(ctx, oid, path)
+function M.builder(ctx, oid, path, on_change)
   local file_ok, file = pcall(patch.file, ctx.dir, oid, path)
   if not file_ok then
     return fail(file, ctx)
@@ -228,6 +228,9 @@ function M.builder(ctx, oid, path)
       return fail(err)
     end
     render()
+    if on_change then
+      on_change()
+    end
   end
   local function hunk_picks(hi)
     local picks = {}
@@ -366,7 +369,7 @@ function M.files(ctx, row)
     },
     on_select = function(r)
       if r and r.data then
-        M.builder(ctx, oid, r.data.path)
+        M.builder(ctx, oid, r.data.path, render)
       end
     end,
     on_action = function(action, event)
