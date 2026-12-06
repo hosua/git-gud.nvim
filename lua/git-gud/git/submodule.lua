@@ -138,6 +138,25 @@ function M.dir(dir, path)
   end
 end
 
+--- Ignored files in a working tree and in every checked-out submodule below it.
+local function ignored_files(dir, depth)
+  local out = {}
+  local res = u.sys(dir, nil, "ls-files", "--others", "--ignored", "--exclude-standard", "--directory")
+  for _, f in ipairs(vim.split(vim.trim(res.stdout), "\n", { plain = true, trimempty = true })) do
+    out[#out + 1] = f
+  end
+  if depth < 8 then
+    for _, nested in ipairs(M.list(dir)) do
+      if vim.uv.fs_stat(dir .. "/" .. nested.path .. "/.git") then
+        for _, f in ipairs(ignored_files(dir .. "/" .. nested.path, depth + 1)) do
+          out[#out + 1] = nested.path .. "/" .. f
+        end
+      end
+    end
+  end
+  return out
+end
+
 --- Deinit, drop it from the index and .gitmodules, and delete its metadata.
 --- Refuses when it has local changes or commits that no remote has.
 function M.remove(dir, path)
@@ -148,6 +167,16 @@ function M.remove(dir, path)
   local moddir = gd .. "/modules/" .. s.name
   if sub then
     need(not u.dirty(sub), s.path .. " has local changes: commit or discard them first")
+    -- Deinit empties the folder: ignored files (.env, build output) are not in git to get back.
+    local ignored = ignored_files(sub, 0)
+    need(
+      #ignored == 0,
+      ("%s holds ignored files that removing it would delete (%s%s): move or delete them first"):format(
+        s.path,
+        table.concat(vim.list_slice(ignored, 1, 3), ", "),
+        #ignored > 3 and ", …" or ""
+      )
+    )
   end
   -- Deleting .git/modules/<name> destroys its stash and every local branch and tag too.
   local function inside(...)
