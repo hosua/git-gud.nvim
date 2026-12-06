@@ -139,7 +139,11 @@ describe("phase 2c: commit files and the patch builder", function()
       eq(nil, P.get(d))
       builder.on_action("file", { row = rows[2], handle = rec.handle })
       eq(4, P.summary(d).lines)
-      eq(true, rec.patch.sections.h1.rows[2].marked)
+      local with_h1
+      for _, patch in ipairs(rec.patches) do
+        with_h1 = patch.sections and patch.sections.h1 and patch or with_h1
+      end
+      eq(true, with_h1.sections.h1.rows[2].marked)
     end)
   end)
 

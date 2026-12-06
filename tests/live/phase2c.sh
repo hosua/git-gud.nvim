@@ -68,7 +68,7 @@ open_home() {
         smoke_keys ':GitGud home' Enter
         for _ in 1 2 3 4 5 6 7 8; do screen_has 'Git Home' && break 2; sleep 0.5; done
     done
-    expect 'Git Home'
+    expect "Git Home"; sleep 1
 }
 close_home() { smoke_keys q; }
 
@@ -116,25 +116,26 @@ scenario() {
 }
 
 
+scn_A() {
 scenario "A. commit files, builder, patch menu, Repo tab: 4.5:1 contrast in three themes"
 for theme in catppuccin ashes one_light; do
     set_theme "$theme"
     open_home
     smoke_keys 2; expect_soon 'edit b and add e'
-    smoke_keys 3 j; smoke_keys F; expect_soon 'Files ·'; contrast "$theme commit files" "Files ·"
+    smoke_keys j j j; smoke_keys F; expect_soon 'Files ·'; contrast "$theme commit files" "Files ·"
     smoke_keys Space; sleep 0.5; expect '1 file'
     smoke_keys Enter; expect_soon 'Pick changes'; contrast "$theme builder" "Pick changes"
-    smoke_keys j j Space; smoke_keys C-p; expect_soon 'Patch ·'; contrast "$theme patch menu" "Patch ·"
-    smoke_keys Escape; smoke_keys Escape; smoke_keys C-p; expect_soon 'Patch ·'; smoke_keys j j j j j j j j; smoke_keys Enter; sleep 0.5
-    smoke_keys Escape
+    smoke_keys Space; smoke_keys C-p; expect_soon 'Patch ·'; contrast "$theme patch menu" "Patch ·"
+    smoke_keys q; smoke_keys q; smoke_keys q; expect_soon 'Git Home'
     smoke_keys 6; expect_soon 'Worktrees'; expect 'Submodules'; contrast "$theme repo tab" "Git Home"
     smoke_keys 2; smoke_keys b; expect_soon 'Bisect'; contrast "$theme bisect menu" "Bisect"
-    smoke_keys Escape; smoke_keys q
+    smoke_keys q; smoke_keys q
 done
-
+}
+scn_B() {
 scenario "B. build a patch from one file and remove it from its commit: exactly that file leaves"
 open_home; smoke_keys 2; expect_soon 'edit b and add e'
-smoke_keys 3 j; smoke_keys F; expect_soon 'Files ·'
+smoke_keys j j j; smoke_keys F; expect_soon 'Files ·'
 smoke_keys j; smoke_keys Space; sleep 0.5
 before=$(log_subjects); files_before=$(git show --stat --format= HEAD~2 | head -n 5)
 smoke_keys C-p; expect_soon 'Patch ·'
@@ -147,7 +148,8 @@ check "history keeps every subject" test "$(log_subjects)" = "$before"
 check "e.txt left the commit and the tree" bash -c "test ! -e e.txt && git show --stat --format= HEAD~2 | grep -q b.txt && ! git show --stat --format= HEAD~2 | grep -q e.txt"
 check "tree is clean" test -z "$(git status --porcelain)"
 smoke_keys Escape; smoke_keys q
-
+}
+scn_C() {
 scenario "C. bisect from the Log: start, mark, found, reset"
 open_home; smoke_keys 2; expect_soon 'later work'
 smoke_keys b; expect_soon 'start:'; smoke_keys Enter; sleep 1.5
@@ -159,7 +161,8 @@ check "No keeps the bisect" test -f .git/BISECT_START
 smoke_keys b; smoke_keys j j j; smoke_keys Enter; smoke_keys y; sleep 2
 check "reset ended it and returned to main" bash -c "test ! -f .git/BISECT_START && test \"\$(git branch --show-current)\" = main"
 smoke_keys q
-
+}
+scn_D() {
 scenario "D. worktrees: add from the Log, list, refuse a dirty removal, remove a clean one"
 open_home; smoke_keys 2; expect_soon 'later work'
 smoke_keys w; expect_soon 'Folder'
@@ -171,13 +174,15 @@ printf 'dirty\n' >"$LIVE_TMP/wt/one/new.txt"
 smoke_keys q
 git worktree remove "$LIVE_TMP/wt/one" 2>/dev/null && echo "  FAIL  git itself would have removed it" && fails=$((fails + 1))
 rm -f "$LIVE_TMP/wt/one/new.txt"
-
+}
+scn_E() {
 scenario "E. submodules: listed in Repo, updated, entered and left"
 open_home; smoke_keys 6; expect_soon 'Submodules'; expect 'libs/sub'
 smoke_keys u; sleep 2
 check "no Lua error" screen_lacks 'E[0-9]+:|\.lua:[0-9]+'
 smoke_keys q
-
+}
+scn_F() {
 scenario "F. filters: / narrows Status, the log filter narrows the Log, a bad path is refused"
 printf 'x\n' >>a.txt; printf 'y\n' >>b.txt
 open_home; expect_soon 'a.txt'; expect 'b.txt'
@@ -189,6 +194,9 @@ smoke_keys Escape
 smoke_keys 2; smoke_type ':'; expect_soon 'Git command palette'; smoke_type 'filter the commit'; smoke_keys Enter; expect_soon 'Author'
 smoke_keys Escape; smoke_keys q
 check "no Lua error left on screen" screen_lacks 'E[0-9]+:'
+}
+
+for s in ${LIVE_ONLY:-A B C D E F}; do "scn_$s"; done
 echo "screens saved in $out"
 if [ -n "${HOME_LIVE_KEEP:-}" ]; then rm -rf "$HOME_LIVE_KEEP"; cp -r "$out" "$HOME_LIVE_KEEP"; fi
 [ "$fails" -eq 0 ] || { echo "$fails check(s) failed"; exit 1; }
