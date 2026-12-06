@@ -1,0 +1,18 @@
+╭────────────────────── Pick changes · fixture · 1 file, 1 line from eb71d3b ──────────────────────╮
+│▾ @@ -1 +1 @@  (2)                                                                                │
+│  • -base                                                                                         │
+│  ● +main                                                                                         │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+╰───── j/k move  ⏎ pick line  ␣ pick line  a pick hunk  A pick file  <C-p> patch  q/Esc close ─────╯

@@ -1,0 +1,18 @@
+╭───────────────────────────── Bisect · bisect: start, mark or reset ──────────────────────────────╮
+│▾ Choices  (2)                                                                                    │
+│  • start: eb71d3b main revision is bad   the newest known broken commit                          │
+│  • start: eb71d3b main revision is good  an older commit that worked                             │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+╰── j/k move  J/K header  ⏎ select  / search  l/h open/close  ⇥/za fold  zR/zM all  q/Esc close ───╯

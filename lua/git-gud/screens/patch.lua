@@ -251,6 +251,7 @@ function M.builder(ctx, oid, path)
     esc = ui().features.esc and "close" or nil,
     start = ui().features.start and first or nil,
     sections = line_rows(file, oid, ctx.dir),
+    select_desc = ui().features.select_desc and "pick line" or nil,
     keys = {
       { key = "<Space>", desc = "pick line", action = "line", priority = 1 },
       { key = "a", desc = "pick hunk", action = "hunk", priority = 1 },
@@ -344,6 +345,7 @@ function M.files(ctx, row)
     esc = ui().features.esc and "close" or nil,
     start = ui().features.start and rows[1].id or nil,
     sections = { { id = "files", title = "Files", rows = rows } },
+    select_desc = ui().features.select_desc and "pick changes" or nil,
     keys = {
       { key = "<Space>", desc = "pick file", action = "toggle", priority = 1 },
       { key = "a", desc = "pick all", action = "all", priority = 2 },
