@@ -1,0 +1,18 @@
+╭────────────────── Files · eb71d3b main revision · 1 file, 2 lines from eb71d3b ──────────────────╮
+│▾ Files  (1)                                         │ M fixture                                  │
+│  ● M fixture  in patch                              │  Loading…                                  │
+│                                                     │                                            │
+│                                                     │                                            │
+│                                                     │                                            │
+│                                                     │                                            │
+│                                                     │                                            │
+│                                                     │                                            │
+│                                                     │                                            │
+│                                                     │                                            │
+│                                                     │                                            │
+│                                                     │                                            │
+│                                                     │                                            │
+│                                                     │                                            │
+│                                                     │                                            │
+│                                                     │                                            │
+╰───── j/k move  ⏎ pick changes  / filter  ␣ pick file  a pick all  <C-p> patch  q/Esc close ──────╯

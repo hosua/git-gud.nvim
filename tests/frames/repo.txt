@@ -4,15 +4,15 @@
 │▾ Remotes  (1)                                       │ origin                                     │
 │  • origin  /srv/example.git                         │  Loading…                                  │
 │                                                     │                                            │
+│▾ Worktrees  (1)                                     │                                            │
+│  • main  main worktree · current                    │                                            │
+│                                                     │                                            │
+│▾ Submodules  (0)                                    │                                            │
+│    No items                                         │                                            │
+│                                                     │                                            │
+│▾ Bisect marks  (0)                                  │                                            │
+│    No items                                         │                                            │
 │                                                     │                                            │
 │                                                     │                                            │
 │                                                     │                                            │
-│                                                     │                                            │
-│                                                     │                                            │
-│                                                     │                                            │
-│                                                     │                                            │
-│                                                     │                                            │
-│                                                     │                                            │
-│                                                     │                                            │
-│                                                     │                                            │
-╰─────────────────── ⏎ select  . row actions  : palette  <C-r> refresh  q close ───────────────────╯
+╰──────── ⏎ select  . row actions  : palette  O continue/skip/abort  + new remote  q close ────────╯

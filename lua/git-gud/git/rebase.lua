@@ -226,6 +226,7 @@ end
 --- continue, skip or abort whatever is in progress.
 function M.control(dir, op)
   local p = need(u.progress(dir), "Nothing is in progress")
+  need(p.kind ~= "bisect", "A bisect is running: use the bisect menu (b) to mark or reset it")
   need(op == "continue" or op == "skip" or op == "abort", "Unknown operation")
   if op == "skip" then
     need(p.kind ~= "merge", "A merge cannot be skipped: resolve it or abort")

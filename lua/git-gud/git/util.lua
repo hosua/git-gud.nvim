@@ -114,6 +114,9 @@ function M.progress(dir)
     local todo = read(gd .. "/sequencer/todo") or ""
     return { kind = todo:match "^%s*revert" and "revert" or "cherry-pick", gitdir = gd }
   end
+  if has "BISECT_START" then
+    return { kind = "bisect", gitdir = gd }
+  end
   return nil
 end
 

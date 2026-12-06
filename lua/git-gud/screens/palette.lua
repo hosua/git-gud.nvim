@@ -9,11 +9,13 @@ function M.pick(title, rows, select)
     return ui.notice("No matching rows", { level = "info" })
   end
   local chosen
-  return ui.list {
+  local ctx = M.current
+  local h
+  h = ui.list {
     id = "git-gud.pick-action",
     title = title,
     columns = 1,
-    search = ui.features.search or nil,
+    search = (ui.features.search_filter and "filter") or ui.features.search or nil,
     esc = ui.features.esc and "close" or nil,
     start = ui.features.start and rows[1].id or nil,
     sections = { { id = "choices", title = "Choices", rows = rows } },
@@ -24,6 +26,13 @@ function M.pick(title, rows, select)
       end
     end,
     on_close = function()
+      if ctx and ctx.pop then
+        ctx.pop(h)
+        -- A cancelled picker hands the keyboard to the window it was opened over.
+        if not chosen then
+          ctx.refocus()
+        end
+      end
       if chosen then
         vim.schedule(function()
           select(chosen)
@@ -31,6 +40,10 @@ function M.pick(title, rows, select)
       end
     end,
   }
+  if ctx and ctx.push then
+    ctx.push(h)
+  end
+  return h
 end
 
 function M.open(ctx, only_row)

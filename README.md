@@ -217,6 +217,7 @@ require("git-gud").setup {
   fetch_timeout_ms = 10000,
   -- Trunk guesses for repos where origin/HEAD is not set.
   base_refs = { "origin/main", "origin/master" },
+  custom_commands = {},
 }
 ```
 
