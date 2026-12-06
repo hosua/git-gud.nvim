@@ -1116,3 +1116,96 @@ describe("tester: checking a file out of a commit stays inside the repository", 
     eq(before, snap(d))
   end)
 end)
+
+describe("tester: post-image shape with only removed lines picked", function()
+  -- c3 deletes d and changes b to B in one hunk; the user picks only the deletion
+  local function mk()
+    local d = repo.init(tmpdir())
+    repo.commit(d, "w.txt", "a\nb\nc\nd\ne\nf\ng\n", "c2")
+    repo.commit(d, "w.txt", "a\nB\nc\ne\nf\ng\n", "c3")
+    repo.commit(d, "z.txt", "z\n", "c4")
+    local c = git(d, "rev-parse", "HEAD~1")
+    local f = P.file(d, c, "w.txt")
+    eq(1, #f.hunks)
+    local picks = {}
+    for li, l in ipairs(f.hunks[1].lines) do
+      if l.k == "-" and l.t == "d" then
+        picks[#picks + 1] = { 1, li }
+      end
+    end
+    eq(1, #picks)
+    P.toggle_lines(d, c, "w.txt", picks)
+    return d
+  end
+
+  it("apply in reverse brings d back and leaves B alone", function()
+    local d = mk()
+    P.apply(d, { reverse = true })
+    eq({ "a", "B", "c", "d", "e", "f", "g" }, vim.fn.readfile(d .. "/w.txt"))
+  end)
+
+  it("remove from commit restores d in that commit only; later commit and B stay", function()
+    local d = mk()
+    local old_head = git(d, "rev-parse", "HEAD")
+    P.rewrite(d, { op = "remove" })
+    eq("a\nB\nc\nd\ne\nf\ng", git(d, "show", "HEAD:w.txt"))
+    eq("a\nB\nc\nd\ne\nf\ng", git(d, "show", "HEAD~1:w.txt"))
+    eq("z.txt", git(d, "diff", "--name-only", "HEAD~1", "HEAD"))
+    ok(git(d, "rev-parse", "HEAD") ~= old_head)
+    eq("", git(d, "status", "--porcelain", "-uall"))
+  end)
+
+  it("index keeps every worktree byte; new commit and existing commit keep the final tree", function()
+    local d = mk()
+    local files = S.tree(d)
+    P.rewrite(d, { op = "index" })
+    eq(files, S.tree(d))
+    eq("w.txt", git(d, "diff", "--cached", "--name-only"))
+    for _, case in ipairs { { op = "new_commit", message = "drop d" }, { op = "existing", target = "c2" } } do
+      local d2 = mk()
+      local final = tree(d2)
+      P.rewrite(d2, { op = case.op, message = case.message, target = case.target and oid(d2, case.target) })
+      eq(final, tree(d2), case.op)
+      eq("", git(d2, "status", "--porcelain", "-uall"))
+    end
+  end)
+end)
+
+describe("tester: submodule remove with untracked files inside the submodule", function()
+  local function super()
+    local root = tmpdir()
+    local lib = repo.init(root .. "/lib")
+    repo.commit(lib, "s.txt", "s\n", "sub2")
+    local d = repo.init(root .. "/super")
+    git(d, "submodule", "add", "-q", lib, "libs/sub")
+    git(d, "commit", "-q", "-m", "add sub")
+    return d
+  end
+
+  it("refuses or keeps a plain, a nested and an ignored untracked file (bytes intact)", function()
+    for _, case in ipairs {
+      { path = "notes.txt", ignore = false },
+      { path = "deep/dir/notes.txt", ignore = false },
+      { path = "secret.env", ignore = true },
+    } do
+      local d = super()
+      local sub = d .. "/libs/sub"
+      if case.ignore then
+        write(git(sub, "rev-parse", "--absolute-git-dir") .. "/info/exclude", "secret.env\n")
+      end
+      write(sub .. "/" .. case.path, "precious\n")
+      local before = snap(d)
+      local bad = fails(M.remove, d, "libs/sub")
+      local kept = vim.uv.fs_stat(sub .. "/" .. case.path) ~= nil
+      local moved = false
+      for _, f in ipairs(vim.fn.globpath(d, "**/" .. vim.fs.basename(case.path), false, true)) do
+        moved = moved or table.concat(vim.fn.readfile(f), "") == "precious"
+      end
+      ok(bad or moved, case.path .. ": removal was accepted and the file is gone")
+      if bad then
+        eq(before, snap(d), case.path .. ": refusal changes nothing")
+        ok(kept)
+      end
+    end
+  end)
+end)
