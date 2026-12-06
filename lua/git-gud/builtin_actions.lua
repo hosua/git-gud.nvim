@@ -2,6 +2,25 @@
 --- action covers. Add a line to meta.parity when a feature lands.
 local M = {}
 
+--- (Re)register the commands of `custom_commands`. Called when the registry
+--- loads and again whenever `setup()` resolves a new config.
+function M.sync_custom()
+  local actions = require "git-gud.actions"
+  for _, a in ipairs(actions.list()) do
+    if a.id:match "^home%.custom_%d+$" then
+      actions.unregister(a.id)
+    end
+  end
+  local custom = require "git-gud.git.custom"
+  for n, c in ipairs(require("git-gud.config").get().custom_commands or {}) do
+    local where = custom.CONTEXTS[c.context or "global"]
+    local id = "custom_" .. n
+    actions.register("home." .. id, function(ctx)
+      return require("git-gud.screens.home").dispatch(id, ctx)
+    end, { tab = where.tab, desc = c.desc, key = c.key, groups = where.groups, custom = c })
+  end
+end
+
 function M.register()
   local reg = require("git-gud.actions").register
   local gg = function(name)
@@ -335,15 +354,7 @@ function M.register()
   })
 
   home("custom_commands", "all", "custom commands from your config…", nil, nil, { "configuration.custom_commands" })
-  -- Custom commands from the user's config. They are registered once, when the
-  -- registry loads: changing `custom_commands` takes a restart.
-  local custom = require "git-gud.git.custom"
-  for n, c in ipairs(require("git-gud.config").get().custom_commands or {}) do
-    local where = custom.CONTEXTS[c.context or "global"]
-    local id = "custom_" .. n
-    home(id, where.tab, c.desc, c.key, where.groups, nil, c.confirm)
-    require("git-gud.actions").get("home." .. id).meta.custom = c
-  end
+  M.sync_custom()
 
   -- Legend order when the window is narrow: the keys used most stay (1),
   -- the rest drop first. The row menu and the palette list everything.
