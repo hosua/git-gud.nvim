@@ -318,15 +318,38 @@ end
 ---------------------------------------------------------------------------
 -- Building the patch text
 
-local function select_hunks(file, entry)
-  local out = { file.header[1] }
-  local rest = vim.list_slice(file.header, 2)
-  local partial_new = file.status == "A"
-  local partial_del = file.status == "D"
+--- Header lines of a file whose created or deleted state does not hold for the partial patch.
+local function fix_header(file, shape, old_total, new_total)
+  local out = {}
+  local becomes_existing = file.status == "A" and shape == "post" and old_total > 0
+  local keeps_file = file.status == "D" and shape == "pre" and new_total > 0
+  for _, line in ipairs(vim.list_slice(file.header, 2)) do
+    if keeps_file and line:match "^deleted file mode" then
+      line = nil
+    elseif becomes_existing and line:match "^new file mode" then
+      line = nil
+    elseif keeps_file and line:match "^%+%+%+ /dev/null" then
+      line = "+++ b/" .. file.path
+    elseif becomes_existing and line:match "^%-%-%- /dev/null" then
+      line = "--- a/" .. file.path
+    end
+    out[#out + 1] = line
+  end
+  return out
+end
+
+--- The picked lines of one file as a unified diff, in one of two shapes:
+---   "pre":  for a tree that has none of the commit's changes in the hunks it touches
+---           (unpicked + dropped, unpicked - kept as context);
+---   "post": for a tree that has every change except it is being asked to add or
+---           remove the picked ones (unpicked + kept as context, unpicked - dropped).
+local function select_hunks(file, entry, shape)
   local picked, delta = {}, 0
+  local old_total, new_total = 0, 0
   for hi, h in ipairs(file.hunks) do
     local body, oc, nc, any = {}, 0, 0, false
     local last_kept
+    local picked_add, picked_del = 0, 0
     for li, l in ipairs(h.lines) do
       local want = entry.lines[hi .. ":" .. li]
       if l.k == " " then
@@ -334,12 +357,18 @@ local function select_hunks(file, entry)
       elseif l.k == "+" then
         if want then
           body[#body + 1], nc, any, last_kept = "+" .. l.t, nc + 1, true, true
+          picked_add = picked_add + 1
+        elseif shape == "post" then
+          body[#body + 1], oc, nc, last_kept = " " .. l.t, oc + 1, nc + 1, true
         else
           last_kept = false
         end
       elseif l.k == "-" then
         if want then
           body[#body + 1], oc, any, last_kept = "-" .. l.t, oc + 1, true, true
+          picked_del = picked_del + 1
+        elseif shape == "post" then
+          last_kept = false
         else
           body[#body + 1], oc, nc, last_kept = " " .. l.t, oc + 1, nc + 1, true
         end
@@ -348,43 +377,46 @@ local function select_hunks(file, entry)
       end
     end
     if any then
-      local ns
-      if oc == 0 then
-        ns = h.old_start + delta + 1
-        if h.old_start == 0 then
-          ns = 1
+      local os_, ns
+      if shape == "post" then
+        -- The new side is the commit's own: its line numbers are the original ones.
+        ns = h.new_start
+        os_ = ns - delta
+        if oc == 0 and nc > 0 then
+          os_ = os_ - 1
+        elseif nc == 0 and oc > 0 then
+          os_ = os_ + 1
         end
-      elseif nc == 0 then
-        ns = h.old_start + delta - 1
       else
-        ns = h.old_start + delta
+        os_ = h.old_start
+        if oc == 0 then
+          ns = h.old_start == 0 and 1 or h.old_start + delta + 1
+        elseif nc == 0 then
+          ns = h.old_start + delta - 1
+        else
+          ns = h.old_start + delta
+        end
       end
-      picked[#picked + 1] = ("@@ -%d,%d +%d,%d @@%s"):format(oc == 0 and h.old_start or h.old_start, oc, ns, nc, h.tail)
+      picked[#picked + 1] = ("@@ -%d,%d +%d,%d @@%s"):format(os_, oc, ns, nc, h.tail)
       vim.list_extend(picked, body)
       delta = delta + (nc - oc)
+      old_total, new_total = old_total + oc, new_total + nc
     end
   end
   if #picked == 0 then
     return nil
   end
-  for _, line in ipairs(rest) do
-    if not (partial_del and line:match "^deleted file mode") then
-      if partial_del and line:match "^%+%+%+ /dev/null" then
-        line = "+++ b/" .. file.path
-      end
-      if partial_new and line:match "^%-%-%- " then
-        line = "--- /dev/null"
-      end
-      out[#out + 1] = line
-    end
-  end
+  local out = { file.header[1] }
+  vim.list_extend(out, fix_header(file, shape, old_total, new_total))
   vim.list_extend(out, picked)
   return table.concat(out, "\n") .. "\n"
 end
 
 --- The unified diff of the selection. nil when nothing is selected.
 --- @return string|nil
-function M.build(dir)
+--- @param shape "pre"|"post"|nil see select_hunks; "pre" by default
+function M.build(dir, shape)
+  shape = shape or "pre"
   local s = M.get(dir)
   if not s then
     return nil
@@ -399,7 +431,7 @@ function M.build(dir)
     if entry.whole then
       out[#out + 1] = file.text
     else
-      local text = select_hunks(file, entry)
+      local text = select_hunks(file, entry, shape)
       if text then
         out[#out + 1] = text
       end
@@ -448,6 +480,10 @@ function M.apply(dir, opts)
   opts = opts or {}
   local text = patch_for(dir, opts.sig)
   need(not u.progress(dir), "Finish the operation in progress first")
+  -- Undoing: the tree has the commit's other changes. Doing: it has none of them.
+  if opts.reverse then
+    text = M.build(dir, "post")
+  end
   local args = apply_args("worktree", opts.reverse)
   local res = sys(dir, nil, text, unpack(args))
   need(res.code == 0, "The patch does not apply to the working tree:\n" .. u.failure(res))
@@ -565,6 +601,7 @@ end
 local function idle_clean(dir)
   need(git.has_commits(dir), "No commits yet")
   local p = u.progress(dir)
+  need(not (p and p.kind == "bisect"), "A bisect is running: reset it before rewriting history")
   need(not p, ("A %s is in progress: continue or abort it first"):format(p and p.kind or ""))
   need(not u.dirty(dir), "Commit or stash local changes first")
   need(
@@ -578,6 +615,8 @@ end
 function M.rewrite(dir, opts)
   idle_clean(dir)
   local text, s = patch_for(dir, opts.sig)
+  -- The same picks for a tree that already has the commit's other changes.
+  local post = M.build(dir, "post")
   local c = commit_oid(dir, s.oid)
   need(
     sys(dir, nil, nil, "merge-base", "--is-ancestor", c, "HEAD").code == 0,
@@ -603,7 +642,7 @@ function M.rewrite(dir, opts)
   local success, err = pcall(function()
     local c_parent = parents(dir, c)[1]
     -- The patch's commit with the patch taken out of it.
-    local c_minus = commit_tree(dir, patched_tree(dir, tree_of(dir, c), text, true), c_parent, meta(dir, c))
+    local c_minus = commit_tree(dir, patched_tree(dir, tree_of(dir, c), post, true), c_parent, meta(dir, c))
     -- chain runs from `start` to HEAD; the patch's own commit is swapped for c_minus
     local items = {}
     for _, e in ipairs(chain) do
@@ -616,9 +655,9 @@ function M.rewrite(dir, opts)
     elseif op == "new_commit" then
       -- the new commit sits right above the patch's commit
       tip = c_parent
-      table.insert(items, 2, { tree = false, msg = message })
+      table.insert(items, 2, { tree = false, shape = "post", msg = message })
     elseif op == "new_commit_before" then
-      table.insert(items, 1, { tree = false, msg = message })
+      table.insert(items, 1, { tree = false, shape = "pre", msg = message })
     else -- existing: the target absorbs the patch
       need(target ~= c, "Choose an older commit than the patch's own")
       items[1] = { tree = patched_tree(dir, tree_of(dir, target), text, false), meta = meta(dir, target) }
@@ -627,7 +666,7 @@ function M.rewrite(dir, opts)
     local out = tip
     for _, item in ipairs(items) do
       if item.tree == false then
-        item.tree = patched_tree(dir, tree_of(dir, out), text, false)
+        item.tree = patched_tree(dir, tree_of(dir, out), item.shape == "post" and post or text, false)
       end
       out = replay(dir, out, { item })
     end
@@ -638,7 +677,7 @@ function M.rewrite(dir, opts)
   local res = sys(dir, nil, nil, "reset", "--hard", new_tip)
   need(res.code == 0, u.failure(res))
   if op == "index" then
-    local applied = sys(dir, nil, text, unpack(apply_args("index", false)))
+    local applied = sys(dir, nil, post, unpack(apply_args("index", false)))
     if applied.code ~= 0 then
       sys(dir, nil, nil, "reset", "--hard", head)
       error("The patch does not apply on top of the rewritten branch; nothing was changed:\n" .. u.failure(applied), 0)

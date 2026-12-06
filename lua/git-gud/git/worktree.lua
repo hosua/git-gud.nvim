@@ -62,8 +62,18 @@ local function valid_path(dir, path)
   need(not path:find "[%c]" and path:sub(1, 1) ~= "-", "Invalid worktree path")
   -- A relative path starts at the repository root, so "../name" is a sibling folder.
   local abs = vim.fs.normalize(path:sub(1, 1) == "/" and path or (dir .. "/" .. path))
+  -- Resolve symlinks of the deepest folder that exists, so an alias into the repository counts as inside.
+  local head, tail = abs, ""
+  while head ~= "/" and not vim.uv.fs_stat(head) do
+    tail = "/" .. vim.fs.basename(head) .. tail
+    head = vim.fs.dirname(head)
+  end
+  local real = (vim.uv.fs_realpath(head) or head) .. tail
   local inside = vim.uv.fs_realpath(dir) or dir
-  need(abs ~= inside and abs:sub(1, #dir + 1) ~= dir .. "/", "A worktree cannot live inside the repository folder")
+  need(
+    real ~= inside and real:sub(1, #inside + 1) ~= inside .. "/",
+    "A worktree cannot live inside the repository folder"
+  )
   need(not vim.uv.fs_stat(abs), "That path already exists")
   need(vim.uv.fs_stat(vim.fs.dirname(abs)), "The parent folder does not exist")
   return abs
@@ -103,6 +113,19 @@ function M.remove(dir, path)
   need(not w.main, "The main worktree cannot be removed")
   need(not w.current, "This is the worktree you are in: switch to another one first")
   need(not w.locked, "That worktree is locked")
+  -- `git worktree remove` deletes ignored files without asking (.env, build output).
+  if vim.uv.fs_stat(w.path) then
+    local ignored = u.sys(w.path, nil, "ls-files", "--others", "--ignored", "--exclude-standard", "--directory").stdout
+    local list = vim.split(vim.trim(ignored), "\n", { plain = true, trimempty = true })
+    need(
+      #list == 0,
+      ("%s holds ignored files that removing it would delete (%s%s): move or delete them first"):format(
+        vim.fn.fnamemodify(w.path, ":t"),
+        table.concat(vim.list_slice(list, 1, 3), ", "),
+        #list > 3 and ", …" or ""
+      )
+    )
+  end
   u.run(dir, "worktree", "remove", "--", w.path)
   return {}
 end

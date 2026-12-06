@@ -15,4 +15,4 @@
 │                                                     │                                            │
 │                                                     │                                            │
 │                                                     │                                            │
-╰── ⏎ select  . row actions  : palette  <C-r> refresh  s stage  u unstage  a stage all  q close ───╯
+╰────────── ⏎ select  . row actions  : palette  s stage  u unstage  a stage all  q close ──────────╯

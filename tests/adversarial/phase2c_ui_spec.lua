@@ -294,6 +294,7 @@ describe("phase 2c: commit files and the patch builder", function()
       rec.dialog.on_choice "y"
       eq(nil, vim.uv.fs_stat(d .. "/c.txt"))
       eq(nil, P.get(d))
+      eq(false, rec.handles[list]:is_open(), "the files window named the old hash: it is closed")
     end)
   end)
 end)

@@ -216,7 +216,7 @@ function M.register()
     "main_panel_merging.edit_file",
     "main_panel_merging.return_to_files_panel",
   })
-  home("operation", "all", "continue, skip or abort the operation in progress", "O", nil, {
+  home("operation", "all", "continue/skip/abort", "O", nil, {
     "global_keybindings.view_merge_rebase_options",
   })
   home("op_continue", "all", "continue the operation in progress", nil)
@@ -282,22 +282,15 @@ function M.register()
     "tags.view_bisect_options",
   })
   local worktree_bases = { "commits", "reflog", "local_refs", "remote_refs", "tags", "stashes" }
-  home(
-    "worktree_new",
-    { "log", "branches", "reflog", "stash", "repo" },
-    "new worktree from here",
-    "w",
-    worktree_bases,
-    {
-      "worktrees.new_worktree",
-      "commits.new_worktree",
-      "local_branches.new_worktree",
-      "remote_branches.new_worktree",
-      "reflog.new_worktree",
-      "stash.new_worktree",
-      "tags.new_worktree",
-    }
-  )
+  home("worktree_new", { "log", "branches", "reflog", "stash", "repo" }, "new worktree", "w", worktree_bases, {
+    "worktrees.new_worktree",
+    "commits.new_worktree",
+    "local_branches.new_worktree",
+    "remote_branches.new_worktree",
+    "reflog.new_worktree",
+    "stash.new_worktree",
+    "tags.new_worktree",
+  })
   local worktrees, submodules = { "worktrees" }, { "submodules" }
   home(
     "worktree_switch",
@@ -311,8 +304,8 @@ function M.register()
   home("worktree_open", "repo", "open the worktree in the editor", nil, worktrees, { "worktrees.open_in_editor" })
   home("worktree_remove", "repo", "remove the worktree and its metadata", nil, worktrees, { "worktrees.remove" }, true)
   home("submodule_enter", "repo", "enter the submodule", nil, submodules, { "submodules.enter" })
-  home("submodule_parent", "repo", "back to the parent repository", "<BS>", nil)
-  home("submodule_update", "repo", "fetch and update the submodule", "u", submodules, { "submodules.update" })
+  home("submodule_parent", "repo", "parent repo", "<BS>", nil)
+  home("submodule_update", "repo", "update submodule", "u", submodules, { "submodules.update" })
   home("submodule_init", "repo", "initialize the submodule", nil, submodules, { "submodules.initialize" })
   home(
     "submodule_bulk",
@@ -368,12 +361,13 @@ function M.register()
   -- Legend order when the window is narrow: the keys used most stay (1),
   -- the rest drop first. The row menu and the palette list everything.
   local priority = {
+    refresh = 3,
     patch_menu = 3,
     commit_files = 2,
     bisect = 3,
-    worktree_new = 3,
+    worktree_new = 1,
     submodule_update = 1,
-    submodule_parent = 3,
+    submodule_parent = 1,
     copy = 3,
     checkout = 3,
     revert = 3,
@@ -410,7 +404,7 @@ function M.register()
     remote_remove = 2,
     remote_rename = 3,
     remote_edit = 2,
-    remote_fetch = 1,
+    remote_fetch = 2,
   }
   for id, level in pairs(priority) do
     local entry = require("git-gud.actions").get(id:find(".", 1, true) and id or ("home." .. id))
