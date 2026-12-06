@@ -6,6 +6,7 @@ local bisect = require "git-gud.git.bisect"
 local worktree = require "git-gud.git.worktree"
 local submodule = require "git-gud.git.submodule"
 local u = require "git-gud.git.util"
+local need = u.need
 local M = {}
 
 local REFS = { "commits", "reflog", "local_refs", "remote_refs", "tags" }
@@ -34,6 +35,20 @@ function M.handlers(h)
       return patch.rewrite(dir, { op = op, sig = o.sig, message = o.message, target = o.target })
     end
   end
+  --- Replace the working copy of one file with its version in a commit.
+  X.file_checkout = function(dir, row, o)
+    h.in_groups(row, "commits", "reflog")
+    h.verify_ref(dir, row)
+    local path = o and o.path
+    local listed = false
+    for _, f in ipairs(patch.files(dir, row.oid)) do
+      listed = listed or f.path == path
+    end
+    need(listed, "That file is not part of the commit")
+    local stat = vim.uv.fs_lstat(dir .. "/" .. path)
+    need(not stat or stat.type == "file" or stat.type == "link", "Refusing to replace a directory or special file")
+    return u.run(dir, "--literal-pathspecs", "restore", "--source=" .. row.oid, "--worktree", "--", path)
+  end
   X.patch_reset = function(dir)
     patch.reset(dir)
     return {}
@@ -41,6 +56,19 @@ function M.handlers(h)
 
   X.bisect_start = function(dir)
     return bisect.start(dir)
+  end
+  --- Start and mark in one step; a refused mark leaves no bisect behind.
+  X.bisect_begin = function(dir, row, o)
+    h.in_groups(row, unpack(REFS))
+    h.verify_ref(dir, row)
+    need(o and (o.kind == "good" or o.kind == "bad"), "Choose good or bad")
+    bisect.start(dir)
+    local success, result = pcall(bisect.mark, dir, o.kind, row.oid)
+    if not success then
+      pcall(bisect.reset, dir)
+      error(result, 0)
+    end
+    return result
   end
   X.bisect_reset = function(dir)
     return bisect.reset(dir)
@@ -67,6 +95,7 @@ function M.handlers(h)
     h.in_groups(row, "submodules")
     return submodule.update(dir, row.name)
   end
+  X.submodule_init = X.submodule_update
   X.submodule_bulk = function(dir, _, o)
     return submodule.bulk(dir, o and o.kind)
   end

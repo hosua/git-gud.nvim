@@ -17,6 +17,7 @@ local M = {}
 --- @field log_count integer commits listed in the diff menu
 --- @field fetch_timeout_ms integer give up on `git fetch origin` after this long
 --- @field base_refs string[] trunk guesses for when origin/HEAD is not set
+--- @field custom_commands table[] commands for Home: { desc, command (string or list), key?, context?, prompts?, output?, confirm? }
 M.defaults = {
   viewer = "opentui",
   keymaps = {
@@ -34,6 +35,7 @@ M.defaults = {
   log_count = 40,
   fetch_timeout_ms = 10000,
   base_refs = { "origin/main", "origin/master" },
+  custom_commands = {},
 }
 
 local resolved
@@ -58,6 +60,10 @@ local function validate(cfg)
   vim.validate("git-gud: log_count", cfg.log_count, "number")
   vim.validate("git-gud: fetch_timeout_ms", cfg.fetch_timeout_ms, "number")
   vim.validate("git-gud: base_refs", cfg.base_refs, "table")
+  local bad = require("git-gud.git.custom").validate(cfg.custom_commands)
+  if bad then
+    error(bad, 0)
+  end
   if cfg.keymaps ~= false then
     vim.validate("git-gud: keymaps", cfg.keymaps, "table")
     for name, lhs in pairs(cfg.keymaps) do

@@ -238,8 +238,12 @@ function HANDLERS.resolve(ctx, _, row)
   require("git-gud.screens.conflict").open(ctx, row)
 end
 
+for name, fn in pairs(require "git-gud.screens.ops_repo") do
+  HANDLERS[name] = fn
+end
+
 function M.run(id, ctx, m, row, proceed)
-  local handler = HANDLERS[id]
+  local handler = HANDLERS[id] or (id:match "^custom_" and HANDLERS.custom)
   if not handler then
     return false
   end
