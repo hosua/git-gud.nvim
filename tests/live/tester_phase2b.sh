@@ -204,12 +204,12 @@ other="$LIVE_TMP/other"; git clone -q -b main "$LIVE_TMP/origin.git" "$other" 2>
 theirs=$(git -C "$LIVE_TMP/origin.git" rev-parse main)
 open_home
 smoke_type ':'; expect 'Git command palette'
-smoke_keys G; smoke_type 'kkkkkkkk'; smoke_keys Enter
+smoke_keys /; smoke_type 'force push with'; smoke_keys Enter; smoke_keys Enter
 expect_soon 'force push with lease'
 check "the confirm is a danger dialog with proceed/cancel" screen_has 'proceed'
 smoke_keys n; sleep 1
 check "No: the remote is unchanged" test "$(git -C "$LIVE_TMP/origin.git" rev-parse main)" = "$theirs"
-smoke_type ':'; sleep 0.5; smoke_keys G; smoke_type 'kkkkkkkk'; smoke_keys Enter; expect_soon 'force push with lease'
+smoke_type ':'; sleep 0.5; smoke_keys /; smoke_type 'force push with'; smoke_keys Enter; smoke_keys Enter; expect_soon 'force push with lease'
 smoke_keys y; sleep 2.5
 smoke_screen >"$out/t3-lease.txt"
 check "Yes: the lease protected the other person's commit" test "$(git -C "$LIVE_TMP/origin.git" rev-parse main)" = "$theirs"
