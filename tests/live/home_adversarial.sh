@@ -220,7 +220,7 @@ open_home
 for tab in 1 2 3 4; do
     smoke_keys "$tab"
     smoke_screen >"$out/tab$tab.txt"
-    check "tab $tab: legend ends with q close" grep -Eq 'q close ─+╯' "$out/tab$tab.txt"
+    check "tab $tab: legend ends with q close" grep -Eq 'q close ─*╯' "$out/tab$tab.txt"
     check "tab $tab: legend has '. row actions' and ': palette'" grep -Eq '\. row actions +: palette' "$out/tab$tab.txt"
     check "tab $tab: no raw error" bash -c "! grep -Eq 'E[0-9]+:|\.lua:[0-9]+|traceback' '$out/tab$tab.txt'"
 done

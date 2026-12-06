@@ -1,5 +1,6 @@
 """Measure only the float whose title contains argv[3] (a Home tab, the rebase plan or the conflict screen)."""
 import importlib.util
+import re
 import sys
 
 spec = importlib.util.spec_from_file_location("cells", sys.argv[1] + "/tests/live/cells.py")
@@ -13,7 +14,7 @@ for row in cells.parse(sys.stdin.read()):
     text = "".join(c[0] for c in row)
     if "╭" in text and TITLE in text:
         inside, kind, left, right = True, "title", "╭", "╮"
-    elif inside and "╰" in text and "q close" in text:
+    elif inside and "╰" in text and re.search(r"q(/Esc)? close", text):
         kind, left, right = "legend", "╰", "╯"
     elif inside and "│" in text:
         kind, left, right = "body", "│", "│"
