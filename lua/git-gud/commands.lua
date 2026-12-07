@@ -48,7 +48,7 @@ function M.dispatch(fargs, bang)
     local names = vim.tbl_keys(M.subcommands)
     table.sort(names)
     vim.notify(
-      ("git-gud.vim: unknown subcommand %q (have: %s)"):format(sub, table.concat(names, ", ")),
+      ("git-gud.nvim: unknown subcommand %q (have: %s)"):format(sub, table.concat(names, ", ")),
       vim.log.levels.ERROR
     )
     return

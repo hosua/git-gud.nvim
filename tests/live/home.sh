@@ -18,7 +18,7 @@ echo old >review.txt
 git add -- review.txt
 git commit -qm "Initial fixture"
 echo new >review.txt
-export LIVE_SUBMODULE_OVERRIDES="git-gud.nvim=$root opentui.nvim=$core popup.nvim=${POPUP_DIR:-$root/../popup.nvim} lazydiff.nvim=${LIVE_SUBMODULES:-$HOME/dev/hosua/nvim/submodules}/lazydiff.vim"
+export LIVE_SUBMODULE_OVERRIDES="git-gud.nvim=$root opentui.nvim=$core popup.nvim=${POPUP_DIR:-$root/../popup.nvim} lazydiff.nvim=$(d=${LIVE_SUBMODULES:-$HOME/dev/hosua/nvim/submodules}; [ -d "$d/lazydiff.nvim" ] && echo "$d/lazydiff.nvim" || echo "$d/lazydiff.vim")"
 live_config_from_repo
 live_nvim 150 40 review.txt
 trap live_teardown EXIT

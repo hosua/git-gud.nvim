@@ -24,7 +24,7 @@ local DEFAULTS = {
 }
 
 describe("setup", function()
-  it("fails loudly when lazydiff.vim is missing", function()
+  it("fails loudly when lazydiff.nvim is missing", function()
     package.preload["lazydiff"] = function()
       error "module 'lazydiff' not found"
     end
@@ -34,7 +34,7 @@ describe("setup", function()
     package.preload["lazydiff"] = nil
     package.loaded["lazydiff"] = saved
     ok(not ok_, "setup must raise")
-    ok(err:find("hosua/lazydiff.vim", 1, true), err)
+    ok(err:find("hosua/lazydiff.nvim", 1, true), err)
     ok(err:find("dependencies", 1, true), err)
   end)
 
