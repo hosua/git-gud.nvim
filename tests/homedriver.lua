@@ -6,7 +6,8 @@ function M.driver(d, features)
   local old = vim.fn.getcwd()
   local saved = package.loaded["opentui.ui"]
   local rec = { notices = {}, toasts = {}, lists = {}, patches = {}, focus_log = {}, handles = {} }
-  local ui = { features = vim.tbl_extend("force", { tabs = true, search = true, esc = true, start = true }, features or {}) }
+  local ui =
+    { features = vim.tbl_extend("force", { tabs = true, search = true, esc = true, start = true }, features or {}) }
   local handle
   handle = {
     close = function()

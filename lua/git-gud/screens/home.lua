@@ -299,7 +299,10 @@ local function range_action(ctx, name, files, range)
   local sigs, lines = {}, { ("Discard %d file%s?"):format(#files, #files == 1 and "" or "s") }
   for _, data in ipairs(files) do
     sigs[data.name] = repo.fingerprint(ctx.dir, data)
-    lines[#lines + 1] = ("%s (%s)"):format(vim.fn.strtrans(data.name), data.group == "untracked" and "deleted" or "reset")
+    lines[#lines + 1] = ("%s (%s)"):format(
+      vim.fn.strtrans(data.name),
+      data.group == "untracked" and "deleted" or "reset"
+    )
   end
   ui.confirm {
     title = ("discard %d files"):format(#files),
