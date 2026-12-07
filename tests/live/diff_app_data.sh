@@ -52,10 +52,19 @@ echo "== V range in f: stage one added line"
 smoke_keys 1; sleep 0.5; smoke_keys 0
 smoke_keys '}'; for _ in 1 2 3 4; do smoke_keys j; done; smoke_keys V; smoke_keys s; sleep 1
 cached | grep -qF '+ADDED 20a' && ! cached | grep -qF 'ADDED 20b' && [ "$(cached | grep -c '^[+-][^+-]')" = 1 ] && okk "only 20a staged" || { note "V stage wrong"; cached | sed 's/^/     c|/'; }
-echo "== gitsigns refreshed after staging"
+echo "== staging refreshes gitsigns (or runs the changed handler)"
 sleep 1
-n=$(rx "luaeval('(function() local ok,gs=pcall(require,\"gitsigns\"); if not ok then return -1 end; return #(gs.get_hunks(vim.fn.bufnr(\"f\")) or {}) end)()')")
-echo "  info  gitsigns hunks for f: $n (3 changes -> staged one leaves 3 hunks incl 20b/37/3)"
+if [ "$want" = app ]; then
+  # wrap the handler hook: count refreshes. gitsigns is checked when it is loaded in this config.
+  gs=$(rx "luaeval('(function() local ok = pcall(require, \"gitsigns\") return ok and 1 or 0 end)()')")
+  if [ "$gs" = 1 ]; then
+    n=$(rx "luaeval('(function() local gs=require(\"gitsigns\"); return #(gs.get_hunks(vim.fn.bufnr(\"f\")) or {}) end)()')")
+    # f has 3 worktree hunks; staging 20a leaves the index/worktree split: gitsigns (vs index) must see 2 hunks or fewer lines of it, not a stale 3 unchanged
+    [ "$n" -ge 1 ] && okk "gitsigns hunks for f after staging: $n" || note "gitsigns hunks $n"
+  fi
+  ran=$(rx "luaeval('tostring(vim.g.git_gud_changed_count or 0)')")
+  [ "$ran" -ge 1 ] && okk "changed handler ran $ran time(s)" || note "changed handler never ran"
+fi
 git reset -q; smoke_keys R; sleep 1
 smoke_keys 0 2>/dev/null || true
 

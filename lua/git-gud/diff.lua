@@ -162,6 +162,7 @@ local function open_app(args, key, tmp)
       args = { mode = args.mode, cwd = args.cwd, target = args.target, paths = args.paths or {} },
       handlers = {
         changed = function()
+          vim.g.git_gud_changed_count = (vim.g.git_gud_changed_count or 0) + 1
           vim.cmd "checktime"
           local g, gs = pcall(require, "gitsigns")
           if g then

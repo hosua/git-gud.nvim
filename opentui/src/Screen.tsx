@@ -1,5 +1,5 @@
 import { useKeyboard, useTerminalDimensions } from "@opentui/react";
-import { footerKey, keyName, noRpc, Rows, type Theme, usePublishLegend, Window } from "opentui-nvim";
+import { footerKey, keyName, noRpc, Rows, publishLegend, type Theme, Window } from "opentui-nvim";
 import { useEffect } from "react";
 import type { Host } from "./App.tsx";
 import { bindings, type State } from "./model.ts";
@@ -36,7 +36,13 @@ export function Screen(p: {
     if (setTitle) setTitle(title, { danger });
     else publishTitle(title, danger);
   }, [title, danger, setTitle]);
-  usePublishLegend(legend.map((v) => [v.key, v.desc]));
+  // Under a ui.app host the Window sends the legend over RPC; the legend file ($OPENTUI_NVIM_LEGEND,
+  // set by the core's term.open) is only for the `run` path and is never written on the app path.
+  const legendKey = JSON.stringify(legend.map((v) => [v.key, v.desc]));
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `legendKey` is the content of `legend`
+  useEffect(() => {
+    if (!p.host) publishLegend(legend.map((v) => [v.key, v.desc]));
+  }, [legendKey, p.host]);
   useKeyboard((e) => {
     const name = keyName(e);
     if (!name) return;
