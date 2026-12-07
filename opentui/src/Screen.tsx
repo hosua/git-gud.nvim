@@ -1,5 +1,5 @@
 import { useKeyboard, useTerminalDimensions } from "@opentui/react";
-import { footerKey, keyName, noRpc, Rows, publishLegend, type Theme, Window } from "opentui-nvim";
+import { footerKey, keyName, noRpc, publishLegend, Rows, type Theme, Window } from "opentui-nvim";
 import { useEffect } from "react";
 import type { Host } from "./App.tsx";
 import { bindings, type State } from "./model.ts";
