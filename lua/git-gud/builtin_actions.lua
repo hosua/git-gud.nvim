@@ -71,7 +71,11 @@ function M.register()
     tab = { "log", "reflog" },
     key = "o",
     groups = { "commits", "reflog" },
-    parity = { "commits.open_commit_in_browser", "reflog.open_commit_in_browser" },
+    parity = {
+      "commits.open_commit_in_browser",
+      "reflog.open_commit_in_browser",
+      "sub_commits.open_commit_in_browser",
+    },
   })
   reg("link.yank_commit", gg "yank_link", {
     desc = "yank the web URL of the commit under the cursor",
@@ -109,10 +113,27 @@ function M.register()
   home("copy", both, "copy short hash", "y", history, {
     "commits.copy_abbreviated_commit_hash_to_clipboard",
     "reflog.copy_abbreviated_commit_hash_to_clipboard",
+    "sub_commits.copy_abbreviated_commit_hash_to_clipboard",
   })
-  home("checkout", both, "checkout detached", "c", history, { "commits.checkout", "reflog.checkout" }, true)
+  home(
+    "checkout",
+    both,
+    "checkout detached",
+    "c",
+    history,
+    { "commits.checkout", "reflog.checkout", "sub_commits.checkout" },
+    true
+  )
   home("revert", "log", "revert commit", "R", commits, { "commits.revert" }, true)
-  home("reset", both, "reset branch (soft, mixed or hard)", nil, history, { "commits.reset", "reflog.reset" }, true)
+  home(
+    "reset",
+    both,
+    "reset branch (soft, mixed or hard)",
+    nil,
+    history,
+    { "commits.reset", "reflog.reset", "sub_commits.reset" },
+    true
+  )
   home("show", "log", "review commit diff", nil, commits)
   home(
     "switch",
@@ -191,15 +212,18 @@ function M.register()
   home("copy_pick", both, "copy commit (mark for cherry-pick)", "C", history, {
     "commits.copy_cherry_pick",
     "reflog.copy_cherry_pick",
+    "sub_commits.copy_cherry_pick",
   })
   home("paste", both, "paste copied commits (cherry-pick)", "V", nil, { "commits.paste_cherry_pick" }, true)
   home("reset_copied", both, "reset copied commits selection", nil, nil, {
     "commits.reset_copied_cherry_picked_commits_selection",
     "reflog.reset_copied_cherry_picked_commits_selection",
+    "sub_commits.reset_copied_cherry_picked_commits_selection",
   })
   home("branch_from", both, "new branch from commit", "+", history, {
     "commits.create_new_branch_off_of_commit",
     "reflog.create_new_branch_off_of_commit",
+    "sub_commits.create_new_branch_off_of_commit",
   })
   home("tag_commit", "log", "tag commit", "T", commits, { "commits.tag_commit" })
   home("undo", both, "undo last history move", "u", nil, { "global_keybindings.undo" }, true)
@@ -263,9 +287,13 @@ function M.register()
   home("patch_menu", "all", "custom patch: apply, move or copy", "<C-p>", nil, patch_ids)
   home("commit_files", both, "files of the commit (build a patch)", nil, history, {
     "commits.view_files",
+    "sub_commits.view_files",
     "commit_files.toggle_file_included_in_patch",
     "commit_files.toggle_all_files",
     "commit_files.focus_file_diff_toggle_directory",
+    "commit_files.toggle_file_tree_view",
+    "commit_files.collapse_all_files",
+    "commit_files.expand_all_files",
     "commit_files.copy_path_to_clipboard",
     "commit_files.copy_to_clipboard",
     "commit_files.checkout",
@@ -279,6 +307,7 @@ function M.register()
     "local_branches.view_bisect_options",
     "remote_branches.view_bisect_options",
     "reflog.view_bisect_options",
+    "sub_commits.view_bisect_options",
     "tags.view_bisect_options",
   })
   local worktree_bases = { "commits", "reflog", "local_refs", "remote_refs", "tags", "stashes" }
@@ -290,6 +319,29 @@ function M.register()
     "reflog.new_worktree",
     "stash.new_worktree",
     "tags.new_worktree",
+    "sub_commits.new_worktree",
+  })
+  home("sub_commits", "branches", "commits of the branch or tag", "L", branches, {
+    "sub_commits.copy_commit_attribute_to_clipboard",
+    "sub_commits.search_the_current_view_by_text",
+  })
+  home("difftool", { "status", "log", "branches", "reflog" }, "open the external diff tool (git difftool)", "<C-t>", {
+    "staged",
+    "unstaged",
+    "commits",
+    "reflog",
+    "local_refs",
+    "remote_refs",
+    "tags",
+  }, {
+    "files.open_external_diff_tool_git_difftool",
+    "commits.open_external_diff_tool_git_difftool",
+    "reflog.open_external_diff_tool_git_difftool",
+    "local_branches.open_external_diff_tool_git_difftool",
+    "remote_branches.open_external_diff_tool_git_difftool",
+    "tags.open_external_diff_tool_git_difftool",
+    "sub_commits.open_external_diff_tool_git_difftool",
+    "commit_files.open_external_diff_tool_git_difftool",
   })
   local worktrees, submodules = { "worktrees" }, { "submodules" }
   home(

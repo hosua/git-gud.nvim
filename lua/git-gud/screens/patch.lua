@@ -3,6 +3,7 @@
 --- repository except through `ctx.apply`, the one guarded mutation path.
 local git = require "git-gud.git"
 local patch = require "git-gud.git.patch"
+local tree = require "git-gud.tree"
 local palette = require "git-gud.screens.palette"
 local M = {}
 
@@ -299,20 +300,51 @@ end
 ---------------------------------------------------------------------------
 -- The files of a commit
 
-local function file_rows(ctx, oid)
-  local out = {}
-  for _, f in ipairs(patch.files(ctx.dir, oid)) do
+local function escape(path)
+  return (path:gsub("[^%w%./_-]", function(c)
+    return ("%%%02X"):format(c:byte())
+  end))
+end
+
+--- @param view { tree: boolean, collapsed: table<string, boolean> }|nil
+local function file_rows(ctx, oid, view)
+  local list = patch.files(ctx.dir, oid)
+  local function file_row(f, label)
     local st = patch.file_state(ctx.dir, oid, f.path)
-    out[#out + 1] = {
-      id = "f:" .. f.path:gsub("[^%w%./_-]", function(c)
-        return ("%%%02X"):format(c:byte())
-      end),
-      label = vim.fn.strtrans(f.status .. " " .. f.path),
+    return {
+      id = "f:" .. escape(f.path),
+      label = vim.fn.strtrans(label),
       hint = st == "all" and "in patch" or st == "some" and "some lines in patch" or "",
       hl = f.status == "A" and "ok" or f.status == "D" and "danger" or nil,
       marked = st == "all" or nil,
       data = { path = f.path, status = f.status },
     }
+  end
+  local out = {}
+  if not (view and view.tree) then
+    for _, f in ipairs(list) do
+      out[#out + 1] = file_row(f, f.status .. " " .. f.path)
+    end
+    return out
+  end
+  for _, e in ipairs(tree.build(list, view.collapsed)) do
+    local pad = ("  "):rep(e.depth)
+    if e.kind == "dir" then
+      local under = tree.under(list, e.path)
+      local all = #under > 0
+      for _, f in ipairs(under) do
+        all = all and patch.file_state(ctx.dir, oid, f.path) == "all"
+      end
+      out[#out + 1] = {
+        id = "d:" .. escape(e.path),
+        label = vim.fn.strtrans(pad .. (e.folded and "▸ " or "▾ ") .. e.name .. "/"),
+        hint = all and "in patch" or "",
+        marked = all or nil,
+        data = { dir = e.path },
+      }
+    else
+      out[#out + 1] = file_row(e.file, pad .. e.file.status .. " " .. e.name)
+    end
   end
   return out
 end
@@ -321,7 +353,8 @@ end
 --- @param row { oid: string, name: string } a commit row
 function M.files(ctx, row)
   local oid = row.oid
-  local listed, rows = pcall(file_rows, ctx, oid)
+  local view = { tree = false, collapsed = {} }
+  local listed, rows = pcall(file_rows, ctx, oid, view)
   if not listed then
     return fail(rows, ctx)
   end
@@ -334,7 +367,7 @@ function M.files(ctx, row)
     return "Files · " .. subject .. " · " .. describe(ctx)
   end
   local function render()
-    handle:update { title = title(), sections = { files = { rows = file_rows(ctx, oid) } } }
+    handle:update { title = title(), sections = { files = { rows = file_rows(ctx, oid, view) } } }
   end
   local function guard(fn, ...)
     local success, err = pcall(fn, ...)
@@ -358,6 +391,10 @@ function M.files(ctx, row)
       { key = "<C-p>", desc = "patch", action = "menu", priority = 1 },
       { key = "v", desc = "review the whole commit", action = "review", priority = 2 },
       { key = "y", desc = "copy path", action = "copy", priority = 3 },
+      { key = "t", desc = "tree view", action = "tree", priority = 3 },
+      { key = "-", desc = "collapse all", action = "collapse", priority = 4 },
+      { key = "=", desc = "expand all", action = "expand", priority = 4 },
+      { key = "<C-t>", desc = "difftool", action = "difftool", priority = 4 },
       { key = "e", desc = "edit", action = "edit", priority = 3 },
       { key = "o", desc = "open in default application", action = "open", priority = 3 },
       { key = "c", desc = "checkout file", action = "checkout", priority = 3, danger = true, confirm = false },
@@ -384,6 +421,10 @@ function M.files(ctx, row)
       end
     end,
     on_select = function(r)
+      if r and r.data and r.data.dir then
+        view.collapsed[r.data.dir] = not view.collapsed[r.data.dir] or nil
+        return render()
+      end
       if r and r.data then
         M.builder(ctx, oid, r.data.path, render)
       end
@@ -394,9 +435,41 @@ function M.files(ctx, row)
         return M.menu(ctx)
       elseif action == "all" then
         return guard(patch.toggle_all, ctx.dir, oid)
+      elseif action == "tree" then
+        view.tree = not view.tree
+        return render()
+      elseif action == "collapse" or action == "expand" then
+        if not view.tree then
+          return ui().toast("Press t for the tree view first", { level = "info" })
+        end
+        view.collapsed = {}
+        if action == "collapse" then
+          for _, d in ipairs(tree.dirs(patch.files(ctx.dir, oid))) do
+            view.collapsed[d] = true
+          end
+        end
+        return render()
       end
       if not data then
         return
+      end
+      if data.dir then
+        if action == "toggle" then
+          return guard(patch.toggle_dir, ctx.dir, oid, data.dir)
+        end
+        return ui().toast("Select a file (this is a directory)", { level = "info" })
+      end
+      if action == "difftool" then
+        local difftool = require "git-gud.git.difftool"
+        local row_like = { group = "commits", oid = oid, ref = oid, name = data.path }
+        local planned, err = pcall(difftool.plan, ctx.dir, row_like, data.path)
+        if not planned then
+          return fail(err, ctx)
+        end
+        handle:close "select"
+        return ctx.leave(function()
+          difftool.launch(ctx.dir, row_like, data.path)
+        end)
       end
       if action == "toggle" then
         guard(patch.toggle_file, ctx.dir, oid, data.path)
