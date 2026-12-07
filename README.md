@@ -1,6 +1,6 @@
-# git-gud.vim
+# git-gud.nvim
 
-Git helpers for Neovim that are not tied to one buffer: a diff viewer with line and hunk staging, a diff menu that knows your trunk, and web links that work on any git host. Diffs use git-gud's OpenTUI viewer when available or [lazydiff.vim](https://github.com/hosua/lazydiff.vim) as a fallback.
+Git helpers for Neovim that are not tied to one buffer: a diff viewer with line and hunk staging, a diff menu that knows your trunk, and web links that work on any git host. Diffs use git-gud's OpenTUI viewer when available or [lazydiff.nvim](https://github.com/hosua/lazydiff.nvim) as a fallback.
 
 - `<leader>gd` toggles your uncommitted work against HEAD.
 - `<leader>gD` fetches origin, then offers the branch against trunk, another branch, one commit, or a range.
@@ -36,7 +36,7 @@ From Lua, `require("git-gud.diff").open { mode = "show", target = "HEAD", cwd = 
 ## Requirements
 
 - Neovim 0.11 or newer, and git 2.38 or newer (the merge conflict check uses `git merge-tree --write-tree`).
-- A built `hosua/opentui.nvim`, or `hosua/lazydiff.vim` for the fallback viewer.
+- A built `hosua/opentui.nvim`, or `hosua/lazydiff.nvim` for the fallback viewer.
 - `hosua/popup.nvim` and `nvim-lua/plenary.nvim`.
 - Optional: gitsigns.nvim. Only the blame panel link (`gx`) reads its blame cache.
 
@@ -51,9 +51,9 @@ dev = { path = "~/dev", fallback = true },
 -- lua/plugins/git-gud.lua
 return {
   {
-    "hosua/git-gud.vim",
+    "hosua/git-gud.nvim",
     dev = true,
-    dependencies = { "hosua/lazydiff.vim", "hosua/popup.nvim", "nvim-lua/plenary.nvim" },
+    dependencies = { "hosua/lazydiff.nvim", "hosua/popup.nvim", "nvim-lua/plenary.nvim" },
     keys = { "<leader>gd", "<leader>gD", "<leader>gp", "<leader>gL", "<leader>go" },
     cmd = { "GitGud", "GitGudPick", "GitGudRaw", "GitGudYankLink", "GitGudOpenRepo", "GitGudWeb" },
     opts = {},
@@ -240,11 +240,11 @@ No persistent plugin data. Staging changes the repo's git index; confirming disc
 
 ## Highlight groups
 
-git-gud.vim defines none. Popups use popup.nvim's `PopupError`, `PopupWarn`, `PopupInfo` and the rest, which link to the Diagnostic groups, so a theme restyles them.
+git-gud.nvim defines none. Popups use popup.nvim's `PopupError`, `PopupWarn`, `PopupInfo` and the rest, which link to the Diagnostic groups, so a theme restyles them.
 
 ## Troubleshooting
 
-Run `:checkhealth git-gud`. It checks git, lazydiff.vim, popup.nvim and plenary, whether `lazydiff` is on PATH, the origin web page and provider for the repo you are in, and the trunk it found.
+Run `:checkhealth git-gud`. It checks git, lazydiff.nvim, popup.nvim and plenary, whether `lazydiff` is on PATH, the origin web page and provider for the repo you are in, and the trunk it found.
 
 <div align="center" markdown="1">
 
@@ -269,4 +269,4 @@ make smoke        # tmux screen capture of the menu, lazydiff stubbed
 make check        # stylua --check
 ```
 
-The tests find plenary.nvim, popup.nvim and lazydiff.vim next to this checkout (`../popup.nvim`), in the lazy data dir, or through `PLENARY_DIR`, `POPUP_DIR` and `LAZYDIFF_DIR`. The unit and integration specs stub lazydiff, so lazydiff.vim is not needed to run them.
+The tests find plenary.nvim, popup.nvim and lazydiff.nvim next to this checkout (`../popup.nvim`), in the lazy data dir, or through `PLENARY_DIR`, `POPUP_DIR` and `LAZYDIFF_DIR`. The unit and integration specs stub lazydiff, so lazydiff.nvim is not needed to run them.

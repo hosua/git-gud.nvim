@@ -3,7 +3,7 @@ local M = {}
 
 function M.check()
   local h = vim.health
-  h.start "git-gud.vim"
+  h.start "git-gud.nvim"
   if vim.fn.has "nvim-0.11" == 1 then
     h.ok("Neovim " .. tostring(vim.version()))
   else
@@ -30,7 +30,7 @@ function M.check()
   if vim.fn.executable "lazydiff" == 1 then
     h.ok "lazydiff is on PATH"
   else
-    h.warn("lazydiff is not on PATH", "lazydiff.vim may need it; see its :checkhealth lazydiff.")
+    h.warn("lazydiff is not on PATH", "lazydiff.nvim may need it; see its :checkhealth lazydiff.")
   end
 
   local git = require "git-gud.git"

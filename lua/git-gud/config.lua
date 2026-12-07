@@ -86,7 +86,7 @@ function M.resolve(opts)
     require("git-gud.builtin_actions").sync_custom()
   end
   if #unknown > 0 then
-    vim.notify("git-gud.vim: unknown config key(s): " .. table.concat(unknown, ", "), vim.log.levels.WARN)
+    vim.notify("git-gud.nvim: unknown config key(s): " .. table.concat(unknown, ", "), vim.log.levels.WARN)
   end
   return resolved, unknown
 end

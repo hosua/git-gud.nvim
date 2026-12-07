@@ -15,7 +15,7 @@ trap live_teardown EXIT
 cp -r "$LIVE_REAL_DATA/base46" "$LIVE_TMP/data/nvim/base46"
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 export GIT_AUTHOR_NAME=Test GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=Test GIT_COMMITTER_EMAIL=t@example.com
-export LIVE_SUBMODULE_OVERRIDES="git-gud.nvim=$root opentui.nvim=$core popup.nvim=${POPUP_DIR:-$root/../popup.nvim} lazydiff.nvim=${LIVE_SUBMODULES:-$HOME/dev/hosua/nvim/submodules}/lazydiff.vim"
+export LIVE_SUBMODULE_OVERRIDES="git-gud.nvim=$root opentui.nvim=$core popup.nvim=${POPUP_DIR:-$root/../popup.nvim} lazydiff.nvim=${LIVE_SUBMODULES:-$HOME/dev/hosua/nvim/submodules}/lazydiff.nvim"
 out=${HOME_LIVE_OUT:-$LIVE_TMP/out}   # HOME_LIVE_KEEP=<dir> copies the saved screens out before teardown
 mkdir -p "$out"
 fails=0
