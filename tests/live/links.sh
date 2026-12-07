@@ -55,7 +55,7 @@ ok smoke_reject 'E[0-9]+:'
 
 echo "== checkhealth"
 smoke_type ':only'; smoke_keys Enter; smoke_type ':checkhealth git-gud'; smoke_keys Enter; sleep 2
-ok smoke_expect 'git-gud.vim'
+ok smoke_expect 'git-gud.nvim'
 ok smoke_expect 'origin web page https://github.com/o/r \(provider github\)'
 ok smoke_expect 'trunk is origin/main'
 ok smoke_expect 'lazydiff is on PATH'

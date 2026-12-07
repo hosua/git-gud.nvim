@@ -1,8 +1,8 @@
--- Init for the README tapes: the demo copies of git-gud.vim, lazydiff.vim,
+-- Init for the README tapes: the demo copies of git-gud.nvim, lazydiff.nvim,
 -- popup.nvim, plenary.nvim and gitsigns.nvim under /tmp/git-gud-demo, a space
 -- leader, and a recorder in place of the browser.
 local d = "/tmp/git-gud-demo"
-for _, p in ipairs { "plenary.nvim", "popup.nvim", "gitsigns.nvim", "lazydiff.vim", "git-gud.vim" } do
+for _, p in ipairs { "plenary.nvim", "popup.nvim", "gitsigns.nvim", "lazydiff.nvim", "git-gud.nvim" } do
   vim.opt.runtimepath:append(d .. "/" .. p)
 end
 vim.cmd "runtime plugin/plenary.vim"

@@ -1,7 +1,7 @@
 -- Init for the smoke tests: this checkout, plenary.nvim and popup.nvim (from
 -- SMOKE_*_DIR, a sibling or .tests/) on the runtimepath, and a lazydiff stand-in that paints what it was asked to show
 -- into a buffer, so the screen proves which diff would have opened. Uses the
--- real lazydiff.vim when LAZYDIFF_REAL=1 and it is next to this repo.
+-- real lazydiff.nvim when LAZYDIFF_REAL=1 and it is next to this repo.
 local root = vim.fn.fnamemodify(debug.getinfo(1, "S").source:gsub("^@", ""), ":p:h:h:h")
 vim.opt.runtimepath:prepend(root)
 for _, name in ipairs { "plenary.nvim", "popup.nvim" } do
@@ -29,7 +29,11 @@ local function show(text)
 end
 
 if vim.env.LAZYDIFF_REAL == "1" then
-  vim.opt.runtimepath:append(root .. "/../lazydiff.vim")
+  local ld = root .. "/../lazydiff.nvim"
+  if not vim.uv.fs_stat(ld) then
+    ld = root .. "/../lazydiff.vim"
+  end
+  vim.opt.runtimepath:append(ld)
 else
   local open = false
   package.loaded["lazydiff"] = {
