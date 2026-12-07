@@ -251,6 +251,25 @@ function M.toggle_file(dir, oid, path)
   return true
 end
 
+--- Include every file under a directory, or none when all are already in.
+function M.toggle_dir(dir, oid, prefix)
+  oid = commit_oid(dir, oid)
+  need(type(prefix) == "string" and prefix ~= "", "Select a directory")
+  local list = require("git-gud.tree").under(M.files(dir, oid), prefix)
+  need(#list > 0, "That directory has no changed files in this commit")
+  local s = current(dir, oid)
+  local all = true
+  for _, f in ipairs(list) do
+    if M.file_state(dir, oid, f.path) ~= "all" then
+      all = false
+    end
+  end
+  for _, f in ipairs(list) do
+    s.files[f.path] = (not all) and { whole = true } or nil
+  end
+  return not all
+end
+
 --- Include every file, or none when all are already in.
 function M.toggle_all(dir, oid)
   oid = commit_oid(dir, oid)
