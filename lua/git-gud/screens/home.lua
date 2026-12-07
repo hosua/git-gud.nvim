@@ -232,6 +232,91 @@ local function section_rows(snap, group)
   return snap.rows[group]
 end
 
+-- Status keys that act on every marked file when the core has `V` range marks.
+local RANGE_KEYS = {
+  ["home.stage"] = { verb = "stage", groups = { "unstaged", "untracked", "conflicts" } },
+  ["home.unstage"] = { verb = "unstage", groups = { "staged" } },
+  ["home.discard"] = { verb = "discard", groups = { "unstaged", "untracked" } },
+}
+
+--- The marked rows of one action's groups, as row data. nil when nothing is marked (the key
+--- then acts on the cursor row); `{}` when rows are marked but none suits the action.
+local function marked_files(ctx, name, event)
+  local range = RANGE_KEYS[name]
+  if not range or type(event) ~= "table" or type(event.marked) ~= "table" or #event.marked == 0 then
+    return nil
+  end
+  local want, out, snap = {}, {}, repo.read(ctx.dir)
+  for _, id in ipairs(event.marked) do
+    want[id] = true
+  end
+  for _, group in ipairs(range.groups) do
+    for _, r in ipairs(snap.rows[group]) do
+      if want[r.id] then
+        out[#out + 1] = r.data
+      end
+    end
+  end
+  return out, range
+end
+
+--- Run `verb` on each file in turn: a file that fails does not stop the rest, and the failures
+--- are told together. One refresh and one toast for the whole range.
+local function apply_range(ctx, verb, files, sigs)
+  local ui, failed = require "opentui.ui", {}
+  for _, data in ipairs(files) do
+    local success, err = pcall(repo.apply, ctx.dir, verb, data, sigs and { sig = sigs[data.name] } or nil)
+    if not success then
+      failed[#failed + 1] = ("%s: %s"):format(vim.fn.strtrans(data.name), tostring(err))
+    end
+  end
+  ctx.refresh()
+  if ctx.handle and ctx.handle.mark then
+    pcall(ctx.handle.mark, ctx.handle, {})
+  end
+  local done = #files - #failed
+  if #failed > 0 then
+    return vim.schedule(function()
+      ui.notice(
+        ("%s: %d of %d done\n%s"):format(verb, done, #files, table.concat(failed, "\n")),
+        { level = "error", wait = true, on_close = ctx.refocus }
+      )
+    end)
+  end
+  ui.toast(("%s · %d file%s"):format(verb, done, done == 1 and "" or "s"), { level = "ok" })
+  ctx.refocus()
+end
+
+local function range_action(ctx, name, files, range)
+  local ui = require "opentui.ui"
+  if #files == 0 then
+    return ui.notice(("None of the marked files can be used with %s"):format(range.verb), { level = "warn" })
+  end
+  if range.verb ~= "discard" then
+    return apply_range(ctx, range.verb, files)
+  end
+  -- Pin what the user is shown: each confirmed discard must hit that very file.
+  local sigs, lines = {}, { ("Discard %d file%s?"):format(#files, #files == 1 and "" or "s") }
+  for _, data in ipairs(files) do
+    sigs[data.name] = repo.fingerprint(ctx.dir, data)
+    lines[#lines + 1] = ("%s (%s)"):format(
+      vim.fn.strtrans(data.name),
+      data.group == "untracked" and "deleted" or "reset"
+    )
+  end
+  ui.confirm {
+    title = ("discard %d files"):format(#files),
+    danger = true,
+    lines = lines,
+    choices = { { key = "y", label = "proceed" }, { key = "n", label = "cancel", default = true } },
+    on_choice = function(key)
+      if key == "y" then
+        apply_range(ctx, "discard", files, sigs)
+      end
+    end,
+  }
+end
+
 local function tabs(ctx, snap)
   local result, ui = {}, require "opentui.ui"
   for _, tab in ipairs(TABS) do
@@ -244,10 +329,18 @@ local function tabs(ctx, snap)
       if name == "menu" or name == "palette" then
         return palette.open(context, name == "menu")
       end
+      if ui.features.range_marks and id == "status" then
+        local files, range = marked_files(ctx, name, event)
+        if files then
+          return range_action(ctx, name, files, range)
+        end
+      end
       registry.get(name).fn(context)
     end
     local body = {
       columns = 1,
+      -- `V` marks a range of files that stage, unstage and discard then act on.
+      multi = (id == "status" and ui.features.range_marks) and true or nil,
       keys = keys(id),
       sections = sections,
       search = (FILTER_TABS[id] and ui.features.search_filter and "filter") or ui.features.search or nil,

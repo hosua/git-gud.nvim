@@ -92,6 +92,11 @@ Amend, discard, checkout, reset, revert, merge, rebase, branch deletion,
 stash pop and drop ask before acting. Reset is soft; branch deletion is
 merged-only. `<leader>gg` remains available for lazygit.
 
+On Status, with an opentui.nvim that has range marks, `V` starts a range of files
+(`␣` marks one). `s` stages, `u` unstages and `D` discards every marked file. Discard
+lists each file, deletes untracked ones and defaults to No. `/` filters every tab
+except Log as you type.
+
 `setup()` installs these unless `keymaps = false`.
 
 | Key | Mode | What it does |
