@@ -11,8 +11,8 @@
 │    No items                                         │                                            │
 │                                                     │                                            │
 │▾ Conflicts  (1)                                     │                                            │
-│  • fixture  DU                                      │                                            │
+│    fixture  DU                                      │                                            │
 │                                                     │                                            │
 │                                                     │                                            │
 │                                                     │                                            │
-╰────────── ⏎ select  . row actions  : palette  s stage  u unstage  a stage all  q close ──────────╯
+╰────── ⏎ select  ␣ mark  . row actions  : palette  s stage  u unstage  a stage all  q close ──────╯
