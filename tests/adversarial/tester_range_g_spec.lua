@@ -191,10 +191,18 @@ describe("range marks (tester, wave G)", function()
 
   it("a file edited, deleted or swapped after the confirm is refused, the others go through", function()
     for _, mut in ipairs {
-      function(d) write(d .. "/p.txt", "edited meanwhile\n") end,
-      function(d) vim.fn.delete(d .. "/p.txt") end,
-      function(d) write(d .. "/sub/dir/new-untracked.txt", "u deep\n!") end,
-      function(d) write(d .. "/sub/dir/new-untracked.txt", "X deep\n") end, -- same size
+      function(d)
+        write(d .. "/p.txt", "edited meanwhile\n")
+      end,
+      function(d)
+        vim.fn.delete(d .. "/p.txt")
+      end,
+      function(d)
+        write(d .. "/sub/dir/new-untracked.txt", "u deep\n!")
+      end,
+      function(d)
+        write(d .. "/sub/dir/new-untracked.txt", "X deep\n")
+      end, -- same size
     } do
       local d = build()
       local ref = copy(d)
@@ -206,7 +214,10 @@ describe("range marks (tester, wave G)", function()
         rec.dialog.on_choice "y"
         vim.wait(300)
         ok(#rec.notices > 0, "refusal not reported")
-        ok(rec.notices[1].msg:find("changed after", 1, true) or rec.notices[1].msg:find("of 4", 1, true), rec.notices[1].msg)
+        ok(
+          rec.notices[1].msg:find("changed after", 1, true) or rec.notices[1].msg:find("of 4", 1, true),
+          rec.notices[1].msg
+        )
       end, RANGE)
       local after = S.state(d).files
       -- the mutated file keeps the mutated bytes; every unmutated marked file is discarded
