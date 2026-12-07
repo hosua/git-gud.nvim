@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Shared setup for the git-gud live checks. Source it. Builds a throwaway XDG
 # tree and a fixture clone, then starts nvim in a private tmux server with
-# git-gud.vim, lazydiff.vim, popup.nvim, plenary and gitsigns on the rtp (no
+# git-gud.nvim, lazydiff.nvim, popup.nvim, plenary and gitsigns on the rtp (no
 # user config). The browser is a recorder: $LIVE_OPEN_LOG lists every URL.
 # shellcheck source=SCRIPTDIR/../../../../.claude/skills/nvim-create-and-integrate-plugin/scripts/tmux_smoke.sh
 # Helpers live in tests/live/lib/ so the runner's tests/live/*.sh glob never executes them.
 LIVE_LIB=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")
 LIVE_HERE=$(dirname "${LIVE_LIB}")
-# The checkout under test, whatever its directory is called (a worktree, git-gud.nvim, git-gud.vim).
+# The checkout under test, whatever its directory is called (a worktree, git-gud.nvim, git-gud.nvim).
 GG_ROOT=$(readlink -f "${LIVE_HERE}/../..")
 export GG_ROOT
 source "${LIVE_SCRIPTS:-${HOME}/.config/nvim/.claude/skills/nvim-create-and-integrate-plugin/scripts}/tmux_smoke.sh"
@@ -19,6 +19,11 @@ if [ -z "${LIVE_SUBMODULES:-}" ]; then
         LIVE_SUBMODULES=$(dirname "${GG_ROOT}")
     fi
 fi
+
+# gg_sibling <dir> <name>: <dir>/<name>.nvim, else <dir>/<name>.vim (old checkout name).
+gg_sibling() {
+    if [ -d "$1/$2.nvim" ] || [ ! -d "$1/$2.vim" ]; then echo "$1/$2.nvim"; else echo "$1/$2.vim"; fi
+}
 
 gg_setup() {
     GG_TMP=$(mktemp -d)

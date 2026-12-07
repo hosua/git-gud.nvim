@@ -11,7 +11,7 @@ vim.api.nvim_create_user_command("GitGud", function(args)
 end, {
   nargs = "*",
   bang = true,
-  desc = "git-gud.vim: uncommitted vs HEAD in lazydiff, or a subcommand",
+  desc = "git-gud.nvim: uncommitted vs HEAD in lazydiff, or a subcommand",
   complete = function(arglead, cmdline, pos)
     return require("git-gud.commands").complete(arglead, cmdline, pos)
   end,
@@ -27,9 +27,9 @@ local SIMPLE = {
 for _, c in ipairs(SIMPLE) do
   vim.api.nvim_create_user_command(c[1], function()
     require("git-gud")[c[2]]()
-  end, { desc = "git-gud.vim: " .. c[3] })
+  end, { desc = "git-gud.nvim: " .. c[3] })
 end
 
 vim.api.nvim_create_user_command("GitGudPick", function(args)
   require("git-gud").pick { menu = not args.bang }
-end, { bang = true, desc = "git-gud.vim: fetch, then the diff menu (! shows the trunk diff directly)" })
+end, { bang = true, desc = "git-gud.nvim: fetch, then the diff menu (! shows the trunk diff directly)" })

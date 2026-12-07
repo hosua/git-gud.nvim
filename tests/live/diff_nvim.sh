@@ -24,7 +24,7 @@ cp -r "$LIVE_REAL_DATA/base46" "$LIVE_TMP/data/nvim/base46"
 git init -q -b main
 seq 1 40 | sed 's/^/line /' >f; git add -A; git commit -qm base
 sed -i -e 's/^line 3$/CHANGED 3/' -e '/^line 20$/a ADDED 20a\nADDED 20b' -e '/^line 37$/d' f
-export LIVE_SUBMODULE_OVERRIDES="git-gud.nvim=$root opentui.nvim=$core lazydiff.nvim=$subs/lazydiff.vim"
+export LIVE_SUBMODULE_OVERRIDES="git-gud.nvim=$root opentui.nvim=$core lazydiff.nvim=$(d=$subs; [ -d "$d/lazydiff.nvim" ] && echo "$d/lazydiff.nvim" || echo "$d/lazydiff.vim")"
 live_config_from_repo
 live_nvim 160 44 f
 srv="$LIVE_TMP/server"
@@ -102,7 +102,7 @@ cp -r "$LIVE_REAL_DATA/base46" "$LIVE_TMP/data/nvim/base46"
 git init -q -b main
 seq 1 5 >f; git add -A; git commit -qm base; sed -i 's/^3$/three/' f
 mkdir -p "$LIVE_TMP/none"
-export LIVE_SUBMODULE_OVERRIDES="git-gud.nvim=$root opentui.nvim=$LIVE_TMP/none lazydiff.nvim=$subs/lazydiff.vim"
+export LIVE_SUBMODULE_OVERRIDES="git-gud.nvim=$root opentui.nvim=$LIVE_TMP/none lazydiff.nvim=$(d=$subs; [ -d "$d/lazydiff.nvim" ] && echo "$d/lazydiff.nvim" || echo "$d/lazydiff.vim")"
 live_config_from_repo
 live_nvim 160 44 f
 smoke_type ' gd'

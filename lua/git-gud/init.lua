@@ -1,12 +1,12 @@
---- git-gud.vim: public API.
+--- git-gud.nvim: public API.
 ---
 --- Git features that do not belong to any one buffer: the diff menu, trunk
 --- aware comparisons and host aware web links. Every diff is shown in the
---- lazydiff.vim modal.
+--- lazydiff.nvim modal.
 ---
 --- setup() is optional for the actions, which resolve the config on first use,
 --- but it is also what installs the default keymaps and what fails loudly when
---- lazydiff.vim or popup.nvim is missing.
+--- lazydiff.nvim or popup.nvim is missing.
 local M = {}
 
 --- @param opts table|nil user overrides, merged over config.defaults

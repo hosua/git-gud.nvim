@@ -1,14 +1,14 @@
---- Puts the plugins git-gud.vim needs on the runtimepath for the tests, from
+--- Puts the plugins git-gud.nvim needs on the runtimepath for the tests, from
 --- (in order) an env var, a sibling checkout (../<name>, how the config lays
 --- them out), the lazy.nvim data dir, and a git-ignored clone in .tests/.
---- lazydiff.vim is optional here: the specs stub it, and only the smoke test
+--- lazydiff.nvim is optional here: the specs stub it, and only the smoke test
 --- wants the real thing.
 local M = {}
 
 local DEPS = {
   { name = "plenary.nvim", env = "PLENARY_DIR", url = "https://github.com/nvim-lua/plenary.nvim", required = true },
   { name = "popup.nvim", env = "POPUP_DIR", url = "https://github.com/hosua/popup.nvim", required = true },
-  { name = "lazydiff.vim", env = "LAZYDIFF_DIR", url = "https://github.com/hosua/lazydiff.vim", required = false },
+  { name = "lazydiff.nvim", env = "LAZYDIFF_DIR", url = "https://github.com/hosua/lazydiff.nvim", required = false },
 }
 
 local function exists(p)
@@ -23,6 +23,7 @@ function M.setup(root)
     local candidates = {
       vim.env[dep.env],
       vim.fs.normalize(root .. "/../" .. dep.name),
+      vim.fs.normalize(root .. "/../" .. dep.name:gsub("%.nvim$", ".vim")),
       vim.fn.stdpath "data" .. "/lazy/" .. dep.name,
       root .. "/.tests/" .. dep.name,
     }
