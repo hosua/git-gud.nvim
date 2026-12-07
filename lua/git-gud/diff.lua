@@ -1,7 +1,9 @@
 --- Diff app transport. Replace the term.open call with ui.app when the core
 --- has an app session; the standalone run entry takes the same request.
 local M = {}
-local entry = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h:h:h") .. "/opentui/diff.tsx"
+local root = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h:h:h")
+local entry = root .. "/opentui/diff.tsx"
+local app_entry = root .. "/opentui/diff.app.tsx"
 local current
 
 --- The app writes one JSON line per title change to $GIT_GUD_TITLE_FILE:
@@ -85,8 +87,35 @@ function M.available()
   return ok and vim.fn.executable(host.bin()) == 1
 end
 
+--- Does this core have `ui.app` (legend and danger title over RPC, handlers)? Older cores keep
+--- the `run` entry with the legend and title files.
+function M.app_available()
+  local ok, ui = pcall(function()
+    return require "opentui.ui"
+  end)
+  return ok
+    and type(ui) == "table"
+    and ui.features ~= nil
+    and ui.features.app == true
+    and ui.features.app_danger_title == true
+end
+
 function M.is_open()
-  return current ~= nil and vim.api.nvim_win_is_valid(current.float.win)
+  if current == nil then
+    return false
+  end
+  if current.handle then
+    return current.handle:is_open()
+  end
+  return vim.api.nvim_win_is_valid(current.float.win)
+end
+
+--- Which transport the open viewer uses: "app" (ui.app), "run" (legacy) or nil when closed.
+function M.transport()
+  if not current then
+    return nil
+  end
+  return current.handle and "app" or "run"
 end
 
 function M.close()
@@ -94,6 +123,10 @@ function M.close()
     local closing = current
     closing.closed = true
     current = nil
+    if closing.handle then
+      closing.handle:close "quit"
+      return
+    end
     if closing.stop_title then
       closing.stop_title()
     end
@@ -113,6 +146,62 @@ local function on_close()
   end
 end
 
+--- Open the viewer as a `ui.app` window: args as one object, legend and danger title over the
+--- app's RPC (no legend file, no title poll), `changed` runs the refresh hook after a stage,
+--- unstage, discard or edit.
+--- @param args table {mode,cwd,target,paths}
+--- @param key string identity of the request (same key: focus instead of reopen)
+--- @param tmp string|nil temp patch file to delete on close
+local function open_app(args, key, tmp)
+  local ctl = { key = key }
+  local ok, handle = pcall(function()
+    return require("opentui.ui").app {
+      id = "git-gud.diff",
+      title = "Git diff",
+      entry = app_entry,
+      args = { mode = args.mode, cwd = args.cwd, target = args.target, paths = args.paths or {} },
+      handlers = {
+        changed = function()
+          vim.g.git_gud_changed_count = (vim.g.git_gud_changed_count or 0) + 1
+          vim.cmd "checktime"
+          local g, gs = pcall(require, "gitsigns")
+          if g then
+            pcall(gs.refresh)
+          end
+        end,
+      },
+      on_close = function(reason)
+        if tmp then
+          vim.fn.delete(tmp)
+        end
+        local mine = current == ctl
+        if mine then
+          current = nil
+        end
+        if reason == "error" and not ctl.closed then
+          vim.notify("Git diff: the viewer failed to run (see :OpenTUI log)", vim.log.levels.ERROR)
+        end
+        -- a diff that replaced this one fires its own close
+        if reason ~= "replaced" then
+          on_close()
+        end
+      end,
+    }
+  end)
+  if not ok or not handle then
+    if tmp then
+      vim.fn.delete(tmp)
+    end
+    if not ok then
+      vim.notify(tostring(handle), vim.log.levels.ERROR)
+    end
+    return false
+  end
+  ctl.handle = handle
+  current = ctl
+  return true
+end
+
 --- @param opts table|nil {mode,target,paths,cwd,stdin} as in lazydiff.open
 --- @return boolean opened
 function M.open(opts)
@@ -128,7 +217,11 @@ function M.open(opts)
   local mode, cwd = opts.mode or "diff", opts.cwd or vim.fn.getcwd()
   local key = vim.json.encode { mode, cwd, opts.target or "", opts.paths or {}, opts.stdin or "" }
   if M.is_open() and current.key == key then
-    vim.api.nvim_set_current_win(current.float.win)
+    if current.handle then
+      current.handle:focus()
+    else
+      vim.api.nvim_set_current_win(current.float.win)
+    end
     vim.cmd "startinsert"
     return true
   end
@@ -147,6 +240,9 @@ function M.open(opts)
     vim.list_extend(rest, opts.paths)
   end
   M.close()
+  if M.app_available() then
+    return open_app({ mode = mode, cwd = cwd, target = target, paths = opts.paths }, key, tmp)
+  end
   local ctl
   local title_file = vim.fn.tempname()
   local stop_title = function() end
