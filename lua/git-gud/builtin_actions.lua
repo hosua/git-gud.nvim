@@ -94,7 +94,11 @@ function M.register()
   local files = { "staged", "unstaged", "untracked", "conflicts" }
   local commits, branches, stashes = { "commits" }, { "local_refs", "remote_refs", "tags" }, { "stashes" }
   home("refresh", "all", "refresh", "<C-r>", nil, { "global_keybindings.refresh", "files.refresh_files" })
-  home("stage", "status", "stage", "s", { "unstaged", "untracked", "conflicts" }, { "files.stage" })
+  -- `V` range marks on Status (opentui `range_marks`): stage, unstage and discard take every marked file.
+  home("stage", "status", "stage", "s", { "unstaged", "untracked", "conflicts" }, {
+    "files.stage",
+    "list_panel_navigation.toggle_range_select",
+  })
   home("unstage", "status", "unstage", "u", { "staged" })
   home("stage_all", "status", "stage all", "a", nil, { "files.stage_all" })
   home("discard", "status", "discard unstaged changes", "D", { "unstaged", "untracked" }, { "files.discard" }, true)

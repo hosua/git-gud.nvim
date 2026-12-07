@@ -2,11 +2,12 @@
 local M = {}
 
 -- Fake host driving screens.home exactly as the real tabs would.
-function M.driver(d)
+function M.driver(d, features)
   local old = vim.fn.getcwd()
   local saved = package.loaded["opentui.ui"]
   local rec = { notices = {}, toasts = {}, lists = {}, patches = {}, focus_log = {}, handles = {} }
-  local ui = { features = { tabs = true, search = true, esc = true, start = true } }
+  local ui =
+    { features = vim.tbl_extend("force", { tabs = true, search = true, esc = true, start = true }, features or {}) }
   local handle
   handle = {
     close = function()
@@ -114,8 +115,8 @@ function M.driver(d)
   return rec
 end
 
-function M.with_driver(d, fn)
-  local rec = M.driver(d)
+function M.with_driver(d, fn, features)
+  local rec = M.driver(d, features)
   local success, err = pcall(fn, rec)
   rec.close()
   assert(success, err)

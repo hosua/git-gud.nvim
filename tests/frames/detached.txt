@@ -8,11 +8,11 @@
 │    No items                                         │                                            │
 │                                                     │                                            │
 │▾ Untracked  (1)                                     │                                            │
-│  • new                                              │                                            │
+│    new                                              │                                            │
 │                                                     │                                            │
 │▾ Conflicts  (0)                                     │                                            │
 │    No items                                         │                                            │
 │                                                     │                                            │
 │                                                     │                                            │
 │                                                     │                                            │
-╰────────── ⏎ select  . row actions  : palette  s stage  u unstage  a stage all  q close ──────────╯
+╰────── ⏎ select  ␣ mark  . row actions  : palette  s stage  u unstage  a stage all  q close ──────╯
