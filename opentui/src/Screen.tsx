@@ -1,6 +1,7 @@
 import { useKeyboard, useTerminalDimensions } from "@opentui/react";
-import { footerKey, keyName, noRpc, Rows, type Theme, usePublishLegend, Window } from "opentui-nvim";
+import { footerKey, keyName, noRpc, publishLegend, Rows, type Theme, Window } from "opentui-nvim";
 import { useEffect } from "react";
+import type { Host } from "./App.tsx";
 import { bindings, type State } from "./model.ts";
 import { publishTitle } from "./title.ts";
 import { rows } from "./view.ts";
@@ -17,6 +18,8 @@ export function Screen(p: {
   onKey: (action: string) => void;
   /** Every key by name, unresolved: the owner of the state decides what it means when its turn comes. */
   onRaw?: (name: string) => void;
+  /** Set when a ui.app host runs the screen: legend and title go over its rpc, not files. */
+  host?: Host;
 }) {
   const { width: w, height: h } = useTerminalDimensions();
   const keys = bindings(p.state, p.mode, p.writable);
@@ -28,10 +31,18 @@ export function Screen(p: {
   }));
   const title = p.state.dialog === "confirm" ? (p.mode === "staged" ? "Confirm unstage" : "Confirm discard") : "Git diff";
   const danger = p.state.dialog === "confirm";
+  const setTitle = p.host?.setTitle;
   useEffect(() => {
-    publishTitle(title, danger);
-  }, [title, danger]);
-  usePublishLegend(legend.map((v) => [v.key, v.desc]));
+    if (setTitle) setTitle(title, { danger });
+    else publishTitle(title, danger);
+  }, [title, danger, setTitle]);
+  // Under a ui.app host the Window sends the legend over RPC; the legend file ($OPENTUI_NVIM_LEGEND,
+  // set by the core's term.open) is only for the `run` path and is never written on the app path.
+  const legendKey = JSON.stringify(legend.map((v) => [v.key, v.desc]));
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `legendKey` is the content of `legend`
+  useEffect(() => {
+    if (!p.host) publishLegend(legend.map((v) => [v.key, v.desc]));
+  }, [legendKey, p.host]);
   useKeyboard((e) => {
     const name = keyName(e);
     if (!name) return;
@@ -47,9 +58,9 @@ export function Screen(p: {
       title={title}
       size={{ w, h }}
       theme={p.theme}
-      rpc={rpc}
+      rpc={p.host?.rpc ?? rpc}
       legend={legend}
-      chrome={!process.env.OPENTUI_NVIM_LEGEND}
+      chrome={p.host ? undefined : !process.env.OPENTUI_NVIM_LEGEND}
       danger={danger}
     >
       {(size) => (
