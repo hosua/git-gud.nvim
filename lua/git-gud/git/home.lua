@@ -270,6 +270,49 @@ function M.read(dir)
   return { header = header, rows = rows }
 end
 
+--- The commits reachable from one ref (a branch, remote branch or tag), as the
+--- same "commits" rows the Log has, so every Log action accepts them. The ref is
+--- resolved to a commit first and `--end-of-options` keeps a name like `-x` a ref.
+--- @param dir string repository root
+--- @param ref string full refname such as refs/heads/main
+--- @return { rows: table[], tip: string }
+function M.commits_of(dir, ref)
+  need(type(ref) == "string" and ref ~= "", "Select a branch or tag first")
+  local tip = git.line(dir, "rev-parse", "--verify", "--quiet", "--end-of-options", ref .. "^{commit}")
+  need(tip ~= "", "That ref no longer exists; refresh Home")
+  local rows = groups()
+  local log = run(
+    dir,
+    "log",
+    "--max-count=" .. require("git-gud.config").get().log_count,
+    "--no-show-signature",
+    "--format=%H%x09%h%x09%ar%x09%an%x09%d%x09%s",
+    tip,
+    "--"
+  )
+  for line in log:gmatch "[^\n]+" do
+    local oid, short, age, author, refs, subject = line:match "^(%x+)\t(%x+)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t(.*)$"
+    add(rows, "commits", short .. " " .. subject, author .. " · " .. age .. refs, oid, oid)
+  end
+  local marks = bisect.state(dir)
+  local copied = {}
+  for _, oid in ipairs(rebase.copied(dir)) do
+    copied[oid] = true
+  end
+  for _, row in ipairs(rows.commits) do
+    local kind = marks and bisect.mark_of(marks, row.data.oid)
+    if kind then
+      row.hint = (kind == "skip" and "skipped" or kind) .. " · " .. row.hint
+      row.hl = ({ bad = "danger", good = "ok", skip = "warn" })[kind]
+    end
+    if copied[row.data.oid] then
+      row.marked = true
+      row.hint = "copied · " .. row.hint
+    end
+  end
+  return { rows = rows.commits, tip = tip }
+end
+
 --- Remaining steps of an interactive rebase, shown above the commits.
 function M.read_todo(dir, progress, rows)
   local text = u.read_file(progress.gitdir .. "/rebase-merge/git-rebase-todo") or ""

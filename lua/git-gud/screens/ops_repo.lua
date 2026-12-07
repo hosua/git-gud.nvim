@@ -26,6 +26,21 @@ function H.commit_files(ctx, _, row)
   require("git-gud.screens.patch").files(ctx, row)
 end
 
+function H.sub_commits(ctx, _, row)
+  require("git-gud.screens.sub_commits").open(ctx, row)
+end
+
+function H.difftool(ctx, _, row)
+  local difftool = require "git-gud.git.difftool"
+  local planned, err = pcall(difftool.plan, ctx.dir, row)
+  if not planned then
+    return fail(ctx, err)
+  end
+  ctx.leave(function()
+    difftool.launch(ctx.dir, row)
+  end)
+end
+
 ---------------------------------------------------------------------------
 -- Bisect
 
