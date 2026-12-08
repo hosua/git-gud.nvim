@@ -75,6 +75,19 @@ smoke_reject 'discard unstaged changes\?'
 smoke_expect 'Git Home'
 test "$(cat review.txt)" = new
 
+# A whole screen over Home (the files of a commit, with its preview): still one process, and Esc
+# gives Home back.
+smoke_keys 2
+smoke_expect 'Initial fixture'
+smoke_keys Enter
+smoke_expect 'Files · '
+expect_hosts 1 "commit files over Home"
+smoke_screen
+smoke_keys Escape
+smoke_reject 'Files · '
+smoke_expect 'Git Home'
+expect_hosts 1 "back on Home"
+
 # Closing Home closes everything.
 smoke_keys q
 smoke_reject 'Git Home'
