@@ -134,6 +134,7 @@ function M.open(ctx, row)
   end
   local features = ui().features
   handle = ui().list {
+    parent = true,
     id = "git-gud.sub-commits:" .. tostring(row.ref),
     title = "Commits · " .. name,
     columns = 1,

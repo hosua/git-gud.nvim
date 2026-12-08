@@ -55,6 +55,7 @@ function M.run(ctx, m, row)
     end
     if p.type == "input" then
       ui().input {
+        parent = true,
         title = p.title,
         prompt = p.title,
         default = p.default or "",

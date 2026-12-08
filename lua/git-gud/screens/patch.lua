@@ -127,6 +127,7 @@ function M.menu(ctx)
       )
     elseif id == "new" then
       ui().input {
+        parent = true,
         title = "Move into new commit",
         prompt = "Commit message",
         on_submit = function(message)
@@ -159,6 +160,7 @@ function M.menu(ctx)
         end
         if id == "before" then
           ui().input {
+            parent = true,
             title = "New commit before",
             prompt = "Commit message",
             on_submit = function(message)
@@ -249,6 +251,7 @@ function M.builder(ctx, oid, path, on_change)
     end
   end
   handle = ui().list {
+    parent = true,
     id = "git-gud.patch-lines:" .. oid .. ":" .. path,
     title = "Pick changes · " .. vim.fn.strtrans(path) .. " · " .. describe(ctx),
     columns = 1,
@@ -377,6 +380,7 @@ function M.files(ctx, row)
     render()
   end
   handle = ui().list {
+    parent = true,
     id = "git-gud.commit-files:" .. oid,
     title = title(),
     columns = 1,

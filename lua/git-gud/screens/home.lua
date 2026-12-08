@@ -43,6 +43,7 @@ local RESET_MODES = {
 
 local function ask(title, target, proceed)
   require("opentui.ui").confirm {
+    parent = true,
     title = title,
     danger = true,
     lines = { title .. "?", target },
@@ -167,6 +168,7 @@ function M.dispatch(id, ctx)
       end)
     elseif id == "new_branch" or id == "rename" or id == "branch_from" then
       ui.input {
+        parent = true,
         title = m.desc,
         prompt = "Branch name",
         on_submit = function(name)
@@ -185,6 +187,7 @@ function M.dispatch(id, ctx)
       return
     elseif id == "stash_new" then
       ui.form {
+        parent = true,
         title = "New stash",
         fields = {
           { id = "message", label = "Message", type = "text", value = "" },
@@ -310,6 +313,7 @@ local function range_action(ctx, name, files, range)
     )
   end
   ui.confirm {
+    parent = true,
     title = ("discard %d files"):format(#files),
     danger = true,
     lines = lines,

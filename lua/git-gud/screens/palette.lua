@@ -27,6 +27,7 @@ function M.pick(title, rows, select)
   local ctx = current.ctx
   local h
   h = ui.list {
+    parent = true,
     id = "git-gud.pick-action",
     title = title,
     columns = 1,

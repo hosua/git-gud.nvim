@@ -85,6 +85,7 @@ function H.worktree_new(ctx, m, row)
   local stem = vim.fs.basename(ctx.dir)
   local suggestion = "../" .. stem .. "-" .. (row.name and row.name:gsub("[^%w._-]", "-") or row.oid:sub(1, 7))
   ui().form {
+    parent = true,
     title = m.desc,
     fields = {
       { id = "path", label = "Folder", type = "text", value = suggestion },
@@ -181,6 +182,7 @@ end
 
 function H.submodule_new(ctx, m)
   ui().form {
+    parent = true,
     title = m.desc,
     fields = {
       { id = "url", label = "URL or path", type = "text", value = "" },
@@ -194,6 +196,7 @@ end
 
 function H.submodule_url(ctx, _, row)
   ui().input {
+    parent = true,
     title = "Submodule URL",
     prompt = "New URL",
     default = (function()
@@ -251,6 +254,7 @@ function H.filter_log(ctx, m)
   local repo = require "git-gud.git.home"
   local current = repo.filter(ctx.dir) or {}
   ui().form {
+    parent = true,
     title = m.desc,
     fields = {
       { id = "author", label = "Author (empty = anyone)", type = "text", value = current.author or "" },
