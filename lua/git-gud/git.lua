@@ -1,6 +1,6 @@
 --- Every git call the plugin makes, and the checks that guard a diff (is this
 --- a repo, does it have commits, what is the trunk, would a merge conflict).
---- Runs git through plenary.job. Nothing here opens a window except the two
+--- Runs git through vim.system (the fetch still uses plenary.job). Nothing here opens a window except the two
 --- ensure_* helpers, which show the reason when they refuse.
 local Job = require "plenary.job"
 local base = require "git-gud.base"
@@ -26,17 +26,24 @@ local function exec(cwd, args, stdin)
   if vim.fn.isdirectory(cwd) == 0 then
     return { code = -1, stdout = "", stderr = "not a directory: " .. tostring(cwd) }
   end
-  local job = Job:new { command = "git", args = args, cwd = cwd, writer = stdin, enable_recording = true }
-  local ok, out, code = pcall(job.sync, job, RUN_TIMEOUT_MS)
+  -- vim.system, not plenary.job: a plenary job leaves about 1 KB in the Lua heap and 4 KB in Neovim's
+  -- process per call (measured: 300 calls), and opening Home runs dozens. Bytes stay as git wrote them
+  -- (no text mode, so no CRLF rewrite).
+  local ok, res = pcall(function()
+    return vim.system(vim.list_extend({ "git" }, args), { cwd = cwd, stdin = stdin, timeout = RUN_TIMEOUT_MS }):wait()
+  end)
   if not ok then
-    return { code = -1, stdout = "", stderr = tostring(out) }
+    return { code = -1, stdout = "", stderr = tostring(res) }
   end
-  local lines = out or {}
-  return {
-    code = code or -1,
-    stdout = #lines > 0 and (table.concat(lines, "\n") .. "\n") or "",
-    stderr = table.concat(job:stderr_result() or {}, "\n"),
-  }
+  if res.code == 124 and res.signal == 15 then
+    return { code = -1, stdout = "", stderr = ("git timed out after %ds"):format(RUN_TIMEOUT_MS / 1000) }
+  end
+  local out = res.stdout or ""
+  -- Lines, as the callers have always seen them: every line ends in a newline.
+  if out ~= "" and out:sub(-1) ~= "\n" then
+    out = out .. "\n"
+  end
+  return { code = res.code or -1, stdout = out, stderr = (res.stderr or ""):gsub("\n$", "") }
 end
 
 --- @param cwd string
