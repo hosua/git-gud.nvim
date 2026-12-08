@@ -39,6 +39,7 @@ function M.open(ctx, amend)
   local function form(message, amend_value, skip_hooks)
     local subject, body = message:match "^([^\n]*)\n?(.*)$"
     ui.form {
+      parent = true,
       title = "Commit · " .. vim.fs.basename(cwd),
       fields = {
         { id = "message", label = "Subject", type = "text", value = subject },

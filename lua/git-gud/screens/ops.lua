@@ -50,6 +50,7 @@ end
 function HANDLERS.reword(ctx, m, row)
   local subject = git.line(ctx.dir, "log", "-1", "--format=%s", row.oid)
   require("opentui.ui").input {
+    parent = true,
     title = m.desc,
     prompt = "Subject",
     default = subject,
@@ -63,6 +64,7 @@ end
 
 local function tag_form(ctx, m, row)
   require("opentui.ui").form {
+    parent = true,
     title = m.desc,
     fields = {
       { id = "name", label = "Name", type = "text", value = "" },
@@ -167,6 +169,7 @@ end
 
 function HANDLERS.remote_add(ctx, m)
   require("opentui.ui").form {
+    parent = true,
     title = m.desc,
     fields = {
       { id = "name", label = "Name", type = "text", value = "" },
@@ -180,6 +183,7 @@ end
 
 local function remote_input(ctx, row, action, prompt, default, field)
   require("opentui.ui").input {
+    parent = true,
     title = prompt,
     prompt = prompt,
     default = default,

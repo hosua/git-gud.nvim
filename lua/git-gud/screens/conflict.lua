@@ -76,6 +76,7 @@ function M.open(ctx, row)
     end
   end
   handle = ui.list {
+    parent = true,
     id = "git-gud.conflict:" .. path,
     title = ("Resolve · %s · %d left"):format(vim.fn.strtrans(path), #state.hunks),
     columns = 1,
