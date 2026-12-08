@@ -6,7 +6,7 @@ local M = {}
 local REQUIRED = {
   { module = "lazydiff", repo = "hosua/lazydiff.nvim", why = "shows every diff" },
   { module = "popup", repo = "hosua/popup.nvim", why = "draws the menus and popups" },
-  { module = "plenary.job", repo = "nvim-lua/plenary.nvim", why = "runs the git commands" },
+  { module = "plenary.job", repo = "nvim-lua/plenary.nvim", why = "runs `git fetch origin` without blocking" },
 }
 
 --- @return { module: string, repo: string, why: string, err: string }[] missing

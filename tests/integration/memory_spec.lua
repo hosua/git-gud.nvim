@@ -81,3 +81,65 @@ describe("Home memory", function()
     eq(nil, weak.ctx, "the Home context is still referenced")
   end)
 end)
+
+describe("git calls", function()
+  local function heap()
+    collectgarbage "collect"
+    collectgarbage "collect"
+    return collectgarbage "count"
+  end
+
+  it("leave nothing in the Lua heap (a plenary job kept ~1 KB per call)", function()
+    local d = repo.init(tmpdir())
+    local git = require "git-gud.git"
+    for _ = 1, 20 do
+      git.run(d, "status", "--porcelain")
+    end
+    local before = heap()
+    for _ = 1, 300 do
+      git.run(d, "status", "--porcelain")
+    end
+    local grew = heap() - before
+    ok(grew < 60, ("the Lua heap grew %.0f KB over 300 git calls"):format(grew))
+  end)
+
+  it("give output the way callers read it: every line ends in a newline, stderr has none", function()
+    local d = repo.init(tmpdir())
+    local git = require "git-gud.git"
+    local res = git.run(d, "log", "--format=%s", "-n", "1")
+    eq("first\n", res.stdout)
+    eq(0, res.code)
+    res = git.run(d, "rev-parse", "--verify", "nope")
+    ok(res.code ~= 0)
+    ok(not res.stderr:find "\n$", "stderr ends in a newline")
+    eq("", git.run(d, "status", "--porcelain").stdout)
+    eq(-1, git.run(d .. "/missing", "status").code)
+  end)
+
+  it("pass stdin through", function()
+    local d = repo.init(tmpdir())
+    local res = require("git-gud.git").run_stdin(d, "hello\n", { "hash-object", "--stdin" })
+    eq(0, res.code)
+    eq(41, #res.stdout)
+  end)
+end)
+
+describe("raw diff", function()
+  it("is read in the background and leaves no buffer after the tab closes", function()
+    local d = big_diff_repo()
+    local tabs = #vim.api.nvim_list_tabpages()
+    require("git-gud.raw").show(d, "HEAD")
+    -- git has not been waited for: nothing is open yet when show returns
+    eq(tabs, #vim.api.nvim_list_tabpages())
+    ok(
+      vim.wait(10000, function()
+        return vim.bo.filetype == "diff"
+      end),
+      "the raw diff opened"
+    )
+    ok(vim.api.nvim_buf_line_count(0) > 5000, vim.api.nvim_buf_line_count(0))
+    vim.cmd "tabclose"
+    eq(tabs, #vim.api.nvim_list_tabpages())
+    eq(-1, vim.fn.bufnr "git diff HEAD", "the scratch buffer is wiped with its tab")
+  end)
+end)
