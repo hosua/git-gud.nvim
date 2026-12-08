@@ -218,6 +218,8 @@ require("git-gud").setup {
   },
   -- How many commits the menu lists.
   log_count = 40,
+  -- Lines of a diff a Home preview pane keeps (0 keeps all). Enter opens the whole diff.
+  preview_lines = 400,
   -- Give up on `git fetch origin` after this many milliseconds. The diff then shows possibly stale refs.
   fetch_timeout_ms = 10000,
   -- Trunk guesses for repos where origin/HEAD is not set.

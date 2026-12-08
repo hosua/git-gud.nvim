@@ -3,13 +3,28 @@
 local actions = require "git-gud.actions"
 local M = {}
 
+-- The Home context the pickers belong to. Weak: Home's own closures keep it alive while the window is
+-- open (and a picker opened over it keeps it through its handlers); a module-level strong reference
+-- kept the last Home's rows, handle and closures in Neovim after the window was gone.
+local current = setmetatable({}, { __mode = "v" })
+
+--- @param ctx table|nil
+function M.set_current(ctx)
+  current.ctx = ctx
+end
+
+--- @return table|nil
+function M.get_current()
+  return current.ctx
+end
+
 function M.pick(title, rows, select)
   local ui = require "opentui.ui"
   if #rows == 0 then
     return ui.notice("No matching rows", { level = "info" })
   end
   local chosen
-  local ctx = M.current
+  local ctx = current.ctx
   local h
   h = ui.list {
     id = "git-gud.pick-action",
