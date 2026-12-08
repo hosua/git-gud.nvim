@@ -65,6 +65,7 @@ function M.open(ctx, plan)
     { key = "<C-s>", desc = "start", action = "start", priority = 1 },
   }
   handle = ui.list {
+    parent = true,
     id = "git-gud.rebase-plan",
     title = ("Rebase plan · %d commits"):format(#entries),
     columns = 1,
@@ -99,6 +100,7 @@ function M.open(ctx, plan)
       elseif action == "reword" then
         local e = entries[i]
         ui.input {
+          parent = true,
           title = "Reword",
           prompt = "Subject",
           default = e.subject,

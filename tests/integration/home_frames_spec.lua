@@ -67,7 +67,10 @@ describe("OpenTUI Home frames", function()
       local function screen(name, open)
         local real_list = ui.list
         ui.list = function(spec)
-          wire = ui.wire(require("opentui.spec").normalize(spec))
+          -- `parent` says where the window is drawn, not what it shows: the core strips it too.
+          local plain = vim.tbl_extend("force", {}, spec)
+          plain.parent = nil
+          wire = ui.wire(require("opentui.spec").normalize(plain))
           return setmetatable({}, {
             __index = function()
               return function() end
