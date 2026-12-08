@@ -101,6 +101,7 @@ require("git-gud").setup({opts})
 
   keymaps           table|false  see |git-gud-keymaps|
   log_count         number       commits listed in the menu (40)
+  preview_lines     number       diff lines a Home preview keeps, 0 = all (400)
   fetch_timeout_ms  number       give up on `git fetch origin` (10000)
   base_refs         string[]     trunk guesses when origin/HEAD is unset
                                  ({ "origin/main", "origin/master" })

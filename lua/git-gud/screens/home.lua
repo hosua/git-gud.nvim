@@ -55,6 +55,11 @@ local function ask(title, target, proceed)
   }
 end
 
+--- A preview shows the first screens of a diff; the pane would hold every line of a rewritten file.
+local function clip(text)
+  return (require("git-gud.text").clip(text, require("git-gud.config").get().preview_lines))
+end
+
 local function preview(dir, data, label)
   if not data then
     return nil, "Nothing selected"
@@ -71,11 +76,11 @@ local function preview(dir, data, label)
     local lines = { data.name, "" }
     local res = git.run(dir, "log", "-5", "--format=%h %s (%ar)", data.oid)
     vim.list_extend(lines, vim.split(res.stdout, "\n", { plain = true, trimempty = true }))
-    return { diff = table.concat(lines, "\n") .. "\n", title = label }
+    return { diff = clip(table.concat(lines, "\n") .. "\n"), title = label }
   elseif g == "submodules" then
     local res = git.run(dir, "--literal-pathspecs", "submodule", "summary", "--", data.name)
     return {
-      diff = res.stdout ~= "" and res.stdout or ("Submodule " .. data.name .. " (" .. (data.oid or "") .. ")\n"),
+      diff = res.stdout ~= "" and clip(res.stdout) or ("Submodule " .. data.name .. " (" .. (data.oid or "") .. ")\n"),
       title = label,
     }
   elseif g == "bisect" or g == "reflog" or g == "todo" then
@@ -97,7 +102,7 @@ local function preview(dir, data, label)
   if res.code ~= 0 and not (g == "untracked" and res.code == 1) then
     return nil, res.stderr
   end
-  return { diff = res.stdout, title = label }
+  return { diff = clip(res.stdout), title = label }
 end
 
 function M.dispatch(id, ctx)
@@ -439,7 +444,7 @@ function M.open(screen, dir, parent)
     end, 120)
   end
   ctx.refocus = refocus
-  palette.current = ctx
+  palette.set_current(ctx)
   ctx.apply = function(id, row, opts, label)
     local success, out = pcall(repo.apply, ctx.dir, id, row, opts)
     ctx.refresh()

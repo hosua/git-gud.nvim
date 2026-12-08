@@ -4,6 +4,7 @@ import { useRenderer } from "@opentui/react";
 import type { Rpc, Theme } from "opentui-nvim";
 import { useEffect, useRef, useState } from "react";
 import { chosen, load, mutate, type Options, repoRoot, writable } from "./git.ts";
+import { collectWhenIdle } from "./gc.ts";
 import { bindings, initial, reduce, type State } from "./model.ts";
 import { Screen } from "./Screen.tsx";
 
@@ -66,6 +67,8 @@ export function App({ start, quit, theme, host }: { start: Options; quit: () => 
       active = false;
     };
   }, [start]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: every new state or message restarts the idle timer
+  useEffect(() => collectWhenIdle(), [s, message]);
   // The action a raw key means in the state the queue has reached.
   function resolve(name: string): string | undefined {
     const o = optsRef.current;
