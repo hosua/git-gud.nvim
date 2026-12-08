@@ -153,7 +153,10 @@ function M.open(ctx, row)
         if res.code ~= 0 then
           return cb(nil, res.stderr)
         end
-        cb { diff = res.stdout, title = r.label }
+        cb {
+          diff = require("git-gud.text").clip(res.stdout, require("git-gud.config").get().preview_lines),
+          title = r.label,
+        }
       end,
     },
     on_close = function()

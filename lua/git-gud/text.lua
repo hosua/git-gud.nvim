@@ -1,6 +1,38 @@
 --- Words and ranges for the diff menus. Pure: state in, strings out.
 local M = {}
 
+--- The first `max` lines of `text`, plus a note saying how many were left out. A 6000-line diff in a
+--- preview pane is held by the window process (and re-rendered) for nothing: nobody reads past the first
+--- screens, and Enter opens the whole diff. Counts newlines with `find`, so the cut costs no table.
+--- @param text string
+--- @param max integer lines to keep; 0 or less keeps everything
+--- @return string clipped, integer left_out lines that were dropped
+function M.clip(text, max)
+  if max <= 0 or #text == 0 then
+    return text, 0
+  end
+  local at = 0
+  for _ = 1, max do
+    at = text:find("\n", at + 1, true)
+    if not at then
+      return text, 0
+    end
+  end
+  if at == #text then
+    return text, 0
+  end
+  local left, pos = 0, at
+  while pos do
+    left = left + 1
+    pos = text:find("\n", pos + 1, true)
+  end
+  -- every newline after the cut ends one line; a last line without a newline was counted by the miss above
+  if text:sub(-1) == "\n" then
+    left = left - 1
+  end
+  return text:sub(1, at) .. ("… %d more lines (⏎ opens the whole diff)\n"):format(left), left
+end
+
 --- The CLI line for a range, so the menu can show what Enter would run.
 --- @param range string
 --- @return string

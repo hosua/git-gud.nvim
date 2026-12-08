@@ -30,6 +30,13 @@ export function parse(text: string): FileDiff[] {
     number = 1;
   const lines = text.split("\n");
   if (lines.at(-1) === "") lines.pop();
+  // `raw` is one slice of the text per file, cut where the next file starts. Building it with `+=` per
+  // line made a rope of thousands of small strings (and a flat copy of each when it was first read).
+  let start = 0,
+    at = 0;
+  const seal = (f: FileDiff | undefined, end: number) => {
+    if (f) f.raw = text.slice(start, end) + (end > text.length ? "\n" : "");
+  };
   for (const [i, line] of lines.entries()) {
     const gitHeader = /^diff --(?:git |cc |combined )/.test(line);
     const plainHeader = line.startsWith("--- ") && lines[i + 1]?.startsWith("+++ ") && old === 0 && next === 0;
@@ -38,12 +45,17 @@ export function parse(text: string): FileDiff[] {
         .replace(/^diff --(?:cc|combined) /, "")
         .replace(/^diff --git a\/(.+) b\/\1$/, "$1")
         .replace(/^diff --git a\/(.*?) b\/.*$/, "$1");
+      seal(file, at);
+      start = at;
       file = { path: name, status: "M", raw: "", header: [], rows: [], hunks: [], numbers: [], additions: 0, deletions: 0 };
       files.push(file);
       old = next = 0;
     }
-    if (!file) continue;
-    file.raw += `${line}\n`;
+    at += line.length + 1;
+    if (!file) {
+      start = at;
+      continue;
+    }
     const m = HUNK.exec(line);
     if (m) {
       old = Number(m[2] ?? 1);
@@ -77,6 +89,7 @@ export function parse(text: string): FileDiff[] {
       if (/^diff --(?:combined|cc) /.test(line)) file.status = "U";
     }
   }
+  seal(file, at);
   return files;
 }
 

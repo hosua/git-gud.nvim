@@ -408,7 +408,10 @@ function M.files(ctx, row)
         end
         local f_ok, f = pcall(patch.file, ctx.dir, oid, r.data.path)
         if f_ok then
-          cb { diff = f.text, title = r.label }
+          cb {
+            diff = require("git-gud.text").clip(f.text, require("git-gud.config").get().preview_lines),
+            title = r.label,
+          }
         else
           cb(nil, tostring(f))
         end
