@@ -5,7 +5,7 @@ local M = {}
 function M.driver(d, features)
   local old = vim.fn.getcwd()
   local saved = package.loaded["opentui.ui"]
-  local rec = { notices = {}, toasts = {}, lists = {}, patches = {}, focus_log = {}, handles = {} }
+  local rec = { notices = {}, toasts = {}, lists = {}, patches = {}, focus_log = {}, handles = {}, opened = {} }
   local ui =
     { features = vim.tbl_extend("force", { tabs = true, search = true, esc = true, start = true }, features or {}) }
   local handle
@@ -33,6 +33,7 @@ function M.driver(d, features)
   end
   --- Every list is its own window: it can be open or closed and takes focus.
   function ui.list(spec)
+    rec.opened[#rec.opened + 1] = { kind = "list", spec = spec }
     rec.list = spec
     rec.lists[#rec.lists + 1] = spec
     local h = { open = true }
@@ -53,12 +54,15 @@ function M.driver(d, features)
     return h
   end
   function ui.confirm(spec)
+    rec.opened[#rec.opened + 1] = { kind = "confirm", spec = spec }
     rec.dialog = spec
   end
   function ui.input(spec)
+    rec.opened[#rec.opened + 1] = { kind = "input", spec = spec }
     rec.input = spec
   end
   function ui.form(spec)
+    rec.opened[#rec.opened + 1] = { kind = "form", spec = spec }
     rec.form = spec
   end
   function ui.toast(msg)
