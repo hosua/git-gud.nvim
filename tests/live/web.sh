@@ -5,7 +5,7 @@
 # a pinned git-gud.provider and the nvim.provider fallback. The browser is a
 # recorder (vim.ui.open), so nothing opens on the real display.
 set -uo pipefail
-source "$(dirname "$(readlink -f "$0")")/lib.sh"
+source "$(dirname "$(readlink -f "$0")")/lib/gg_lib.sh"
 fail=0
 check() { # check <label> <expected-substring> <file>
     if grep -qF -- "$2" "$3"; then echo "  ok    $1: $2"; else

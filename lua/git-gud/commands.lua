@@ -30,6 +30,12 @@ M.subcommands = {
   end,
 }
 
+for _, name in ipairs { "home", "log", "branches", "stash", "commit", "palette" } do
+  M.subcommands[name] = function()
+    require("git-gud.screens.home").open(name ~= "home" and name or nil)
+  end
+end
+
 --- @param fargs string[]
 --- @param bang boolean
 function M.dispatch(fargs, bang)
@@ -42,7 +48,7 @@ function M.dispatch(fargs, bang)
     local names = vim.tbl_keys(M.subcommands)
     table.sort(names)
     vim.notify(
-      ("git-gud.vim: unknown subcommand %q (have: %s)"):format(sub, table.concat(names, ", ")),
+      ("git-gud.nvim: unknown subcommand %q (have: %s)"):format(sub, table.concat(names, ", ")),
       vim.log.levels.ERROR
     )
     return

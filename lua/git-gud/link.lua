@@ -193,6 +193,16 @@ function M.open_commit()
   M.open_commit_page(found.cwd, found.sha)
 end
 
+--- Open the page of a commit row selected in Home.
+--- @param cwd string
+--- @param row table|nil
+function M.open_row_commit(cwd, row)
+  if not (row and (row.group == "commits" or row.group == "reflog") and row.oid) then
+    return ui.error_popup("Select a commit in the Log or Reflog tab first.", TITLE)
+  end
+  M.open_commit_page(cwd, row.oid)
+end
+
 --- One end of a compare page: a remote branch without its remote name for
 --- origin/<b>, anything else as a short hash (a local branch may not exist on
 --- the remote).

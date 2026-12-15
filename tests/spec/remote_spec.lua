@@ -2,8 +2,8 @@ local remote = require "git-gud.link.remote"
 
 describe("remote.to_url", function()
   local cases = {
-    { "git@github.com:hosua/git-gud.vim.git", "https://github.com/hosua/git-gud.vim" },
-    { "git@github.com:hosua/git-gud.vim", "https://github.com/hosua/git-gud.vim" },
+    { "git@github.com:hosua/git-gud.nvim.git", "https://github.com/hosua/git-gud.nvim" },
+    { "git@github.com:hosua/git-gud.nvim", "https://github.com/hosua/git-gud.nvim" },
     { "https://github.com/hosua/x.git", "https://github.com/hosua/x" },
     { "https://user:token@github.com/hosua/x.git", "https://github.com/hosua/x" },
     { "ssh://git@gitlab.com/group/sub/repo.git", "https://gitlab.com/group/sub/repo" },

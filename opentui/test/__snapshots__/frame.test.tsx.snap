@@ -1,0 +1,85 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`frame: wide 1`] = `
+"╭────────────────────────────────────────────── Git diff ───────────────────────────────────────────────╮
+│Files                             ▸ Diff  file                                                         │
+│▸ M file +1 -1                    ▸ @@ -1 +1 @@                                                        │
+│                                    -old                                                               │
+│                                    +new                                                               │
+│                                                                                                       │
+│                                                                                                       │
+│                                                                                                       │
+│diff HEAD  1/1 files  1/1 hunks                                                                        │
+╰─ ⇥ panel  1 files  0 diff  ? keys  j down  k up  ↓ down  ↑ up  s stage hunk  x discard hunk  q close ─╯
+"
+`;
+
+exports[`frame: narrow 1`] = `
+"╭────────────────────── Git diff ──────────────────────╮
+│▸ Diff  file                                          │
+│▸ @@ -1 +1 @@                                         │
+│  -old                                                │
+│  +new                                                │
+│                                                      │
+│                                                      │
+│                                                      │
+│diff HEAD  1/1 files  1/1 hunks                       │
+╰─── ? keys  s stage hunk  x discard hunk  q close ────╯
+"
+`;
+
+exports[`frame: empty 1`] = `
+"╭────────────────────── Git diff ──────────────────────╮
+│▸ Diff                                                │
+│  No changes                                          │
+│                                                      │
+│                                                      │
+│                                                      │
+│                                                      │
+│                                                      │
+│diff HEAD  0/0 files  0/0 hunks                       │
+╰───── ⇥ panel  1 files  0 diff  ? keys  q close ──────╯
+"
+`;
+
+exports[`frame: loading 1`] = `
+"╭────────────────────── Git diff ──────────────────────╮
+│▸ Diff                                                │
+│  Loading diff…                                       │
+│                                                      │
+│                                                      │
+│                                                      │
+│                                                      │
+│                                                      │
+│Loading diff…                                         │
+╰───── ⇥ panel  1 files  0 diff  ? keys  q close ──────╯
+"
+`;
+
+exports[`frame: error 1`] = `
+"╭────────────────────── Git diff ──────────────────────╮
+│▸ Diff                                                │
+│  bad revision                                        │
+│                                                      │
+│                                                      │
+│                                                      │
+│                                                      │
+│                                                      │
+│bad revision                                          │
+╰───── ⇥ panel  1 files  0 diff  ? keys  q close ──────╯
+"
+`;
+
+exports[`frame: small 1`] = `
+"window too small: 24x10,
+needs 28x6
+
+
+
+
+
+
+
+
+"
+`;

@@ -14,6 +14,9 @@ describe("config", function()
       raw = "<leader>gp",
       yank_link = "<leader>gL",
       open_repo = "<leader>go",
+      home = "<leader>gs",
+      commit = "<leader>gc",
+      palette = "<leader>g?",
       blame_open = "gx",
       web = false,
     }, config.defaults.keymaps)

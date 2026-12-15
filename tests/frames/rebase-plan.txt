@@ -1,0 +1,18 @@
+╭──────────────────────────────────── Rebase plan · 2 commits ─────────────────────────────────────╮
+│▾ Todo (newest first)  (2)                                                                        │
+│  • squash eb71d3b main revision                                                                  │
+│  • pick   3543262 initial revision                                                               │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+│                                                                                                  │
+╰──── j/k move  J/K header  p pick  s squash  f fixup  d drop  r reword  <C-s> start  q close ─────╯

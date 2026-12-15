@@ -1,0 +1,18 @@
+╭────────────────────────────── Git Home · main · merge in progress ───────────────────────────────╮
+│ 1 Status  2 Log  3 Branches  4 Stash  5 Reflog  6 Repo                                           │
+│──────────────────────────────────────────────────────────────────────────────────────────────────│
+│▾ Staged  (0)                                        │ new                                        │
+│    No items                                         │  Loading…                                  │
+│                                                     │                                            │
+│▾ Unstaged  (0)                                      │                                            │
+│    No items                                         │                                            │
+│                                                     │                                            │
+│▾ Untracked  (1)                                     │                                            │
+│    new                                              │                                            │
+│                                                     │                                            │
+│▾ Conflicts  (1)                                     │                                            │
+│    fixture  UU                                      │                                            │
+│                                                     │                                            │
+│                                                     │                                            │
+│                                                     │                                            │
+╰────── ⏎ select  ␣ mark  . row actions  : palette  s stage  u unstage  a stage all  q close ──────╯

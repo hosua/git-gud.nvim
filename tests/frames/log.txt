@@ -1,0 +1,18 @@
+╭──────────────────────────────────────── Git Home · main ─────────────────────────────────────────╮
+│ 1 Status  2 Log  3 Branches  4 Stash  5 Reflog  6 Repo                                           │
+│──────────────────────────────────────────────────────────────────────────────────────────────────│
+│▾ Commits  (2)                                          │ eb71d3b main revision                   │
+│  • eb71d3b main revision     Test · 2 minutes ago (HEA…│  Loading…                               │
+│  • 3543262 initial revision  Test · 2 minutes ago      │                                         │
+│                                                        │                                         │
+│                                                        │                                         │
+│                                                        │                                         │
+│                                                        │                                         │
+│                                                        │                                         │
+│                                                        │                                         │
+│                                                        │                                         │
+│                                                        │                                         │
+│                                                        │                                         │
+│                                                        │                                         │
+│                                                        │                                         │
+╰──── ⏎ select  . row actions  : palette  i rebase from here  r reword commit message  q close ────╯

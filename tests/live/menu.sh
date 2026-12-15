@@ -4,7 +4,7 @@
 # input (a..b, a...b, a ref, a bad ref), q and Esc, fetch failure, detached
 # HEAD, no trunk, and the merge conflict warning.
 set -uo pipefail
-source "$(dirname "$(readlink -f "$0")")/lib.sh"
+source "$(dirname "$(readlink -f "$0")")/lib/gg_lib.sh"
 fail=0
 ok() { "$@" || fail=1; }
 menu() { smoke_type ' gD'; sleep 3; }
@@ -100,10 +100,10 @@ smoke_keys Enter; sleep 1
 ok smoke_expect 'what do you want to compare'
 gg_teardown
 
-echo "== missing lazydiff.vim: setup() raises"
+echo "== missing lazydiff.nvim: setup() raises"
 gg_setup; LIVE_NO_LAZYDIFF=1 gg_nvim 150 40 a.txt
 smoke_type ':echo g:live_setup_error'; smoke_keys Enter
-ok smoke_expect 'git-gud.vim needs plugins that are not installed'
-ok smoke_expect 'hosua/lazydiff.vim'
+ok smoke_expect 'git-gud.nvim needs plugins that are not installed'
+ok smoke_expect 'hosua/lazydiff.nvim'
 gg_teardown
 exit "${fail}"

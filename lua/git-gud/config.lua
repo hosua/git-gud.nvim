@@ -15,21 +15,29 @@ local M = {}
 --- @class GitGudConfig
 --- @field keymaps GitGudKeymaps|false
 --- @field log_count integer commits listed in the diff menu
+--- @field preview_lines integer lines of a diff a Home preview pane keeps (0 = all); Enter opens the whole diff
 --- @field fetch_timeout_ms integer give up on `git fetch origin` after this long
 --- @field base_refs string[] trunk guesses for when origin/HEAD is not set
+--- @field custom_commands table[] commands for Home: { desc, command (string or list), key?, context?, prompts?, output?, confirm? }
 M.defaults = {
+  viewer = "opentui",
   keymaps = {
     diff = "<leader>gd",
     pick = "<leader>gD",
     raw = "<leader>gp",
     yank_link = "<leader>gL",
     open_repo = "<leader>go",
+    home = "<leader>gs",
+    commit = "<leader>gc",
+    palette = "<leader>g?",
     blame_open = "gx",
     web = false,
   },
   log_count = 40,
+  preview_lines = 400,
   fetch_timeout_ms = 10000,
   base_refs = { "origin/main", "origin/master" },
+  custom_commands = {},
 }
 
 local resolved
@@ -50,9 +58,15 @@ end
 
 --- Fail with the option's full dotted name when a value has the wrong type.
 local function validate(cfg)
+  assert(cfg.viewer == "opentui" or cfg.viewer == "lazydiff", "git-gud: viewer must be opentui or lazydiff")
   vim.validate("git-gud: log_count", cfg.log_count, "number")
+  vim.validate("git-gud: preview_lines", cfg.preview_lines, "number")
   vim.validate("git-gud: fetch_timeout_ms", cfg.fetch_timeout_ms, "number")
   vim.validate("git-gud: base_refs", cfg.base_refs, "table")
+  local bad = require("git-gud.git.custom").validate(cfg.custom_commands)
+  if bad then
+    error(bad, 0)
+  end
   if cfg.keymaps ~= false then
     vim.validate("git-gud: keymaps", cfg.keymaps, "table")
     for name, lhs in pairs(cfg.keymaps) do
@@ -70,8 +84,12 @@ function M.resolve(opts)
   local unknown = unknown_keys(opts, M.defaults, "", {})
   resolved = vim.tbl_deep_extend("force", vim.deepcopy(M.defaults), opts)
   validate(resolved)
+  if package.loaded["git-gud.builtin_actions"] and package.loaded["git-gud.actions"] then
+    -- the registry is already built: only the custom commands depend on the config
+    require("git-gud.builtin_actions").sync_custom()
+  end
   if #unknown > 0 then
-    vim.notify("git-gud.vim: unknown config key(s): " .. table.concat(unknown, ", "), vim.log.levels.WARN)
+    vim.notify("git-gud.nvim: unknown config key(s): " .. table.concat(unknown, ", "), vim.log.levels.WARN)
   end
   return resolved, unknown
 end

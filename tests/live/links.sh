@@ -4,7 +4,7 @@
 # panel, and :checkhealth git-gud. The origin is a fake github URL, so every
 # `git fetch origin` fails; the failure message is dismissed with Enter.
 set -uo pipefail
-source "$(dirname "$(readlink -f "$0")")/lib.sh"
+source "$(dirname "$(readlink -f "$0")")/lib/gg_lib.sh"
 fail=0
 ok() { "$@" || fail=1; }
 reg() { # reg <file>: dump the unnamed and + registers
@@ -55,7 +55,7 @@ ok smoke_reject 'E[0-9]+:'
 
 echo "== checkhealth"
 smoke_type ':only'; smoke_keys Enter; smoke_type ':checkhealth git-gud'; smoke_keys Enter; sleep 2
-ok smoke_expect 'git-gud.vim'
+ok smoke_expect 'git-gud.nvim'
 ok smoke_expect 'origin web page https://github.com/o/r \(provider github\)'
 ok smoke_expect 'trunk is origin/main'
 ok smoke_expect 'lazydiff is on PATH'

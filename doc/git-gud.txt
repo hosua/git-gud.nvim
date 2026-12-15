@@ -1,8 +1,8 @@
 *git-gud.txt*  Diff menu and web links for git, shown in lazydiff
 
-git-gud.vim moves the repo-wide git features out of the config: the diff menu,
+git-gud.nvim moves the repo-wide git features out of the config: the diff menu,
 comparisons against the trunk, and host-aware web links. Every diff opens in
-the lazydiff.vim modal. Popups come from popup.nvim. See README.md for more.
+the lazydiff.nvim modal. Popups come from popup.nvim. See README.md for more.
 
 ==============================================================================
 CONTENTS                                                    *git-gud-contents*
@@ -18,7 +18,7 @@ CONTENTS                                                    *git-gud-contents*
 ==============================================================================
 1. Requirements                                          *git-gud-requirements*
 
-Neovim 0.11, git 2.38 (merge-tree --write-tree), hosua/lazydiff.vim,
+Neovim 0.11, git 2.38 (merge-tree --write-tree), hosua/lazydiff.nvim,
 hosua/popup.nvim and nvim-lua/plenary.nvim. |git-gud.setup()| raises an error
 that names a missing dependency. Run `:checkhealth git-gud` to check them.
 
@@ -101,6 +101,7 @@ require("git-gud").setup({opts})
 
   keymaps           table|false  see |git-gud-keymaps|
   log_count         number       commits listed in the menu (40)
+  preview_lines     number       diff lines a Home preview keeps, 0 = all (400)
   fetch_timeout_ms  number       give up on `git fetch origin` (10000)
   base_refs         string[]     trunk guesses when origin/HEAD is unset
                                  ({ "origin/main", "origin/master" })

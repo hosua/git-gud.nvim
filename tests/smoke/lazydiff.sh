@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# The uncommitted diff in the real lazydiff.vim modal. Skipped when the
-# lazydiff binary or ../lazydiff.vim is missing, so CI and fresh boxes stay green.
+# The uncommitted diff in the real lazydiff.nvim modal. Skipped when the
+# lazydiff binary or ../lazydiff.nvim is missing, so CI and fresh boxes stay green.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 root=$PWD
-if ! command -v lazydiff >/dev/null || [[ ! -d ${root}/../lazydiff.vim ]]; then
-  echo "  skip  lazydiff binary or ../lazydiff.vim not found"
+if ! command -v lazydiff >/dev/null || [[ ! -d ${root}/../lazydiff.nvim && ! -d ${root}/../lazydiff.vim ]]; then
+  echo "  skip  lazydiff binary or ../lazydiff.nvim not found"
   exit 0
 fi
 source tests/smoke/lib.bash
